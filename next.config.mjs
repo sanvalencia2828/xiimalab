@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-    // "standalone" solo para Docker local — Vercel lo maneja automáticamente
-    // output: "standalone",
+    // "standalone" solo para Docker (Dockerfile.frontend pone NEXT_OUTPUT_STANDALONE=1); Vercel lo maneja solo
+    output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
 
     // Variables de entorno disponibles en el cliente (sin exponer secretos)
     env: {
@@ -39,7 +39,8 @@ const nextConfig = {
     // En Vercel, NEXT_PUBLIC_API_URL apunta al backend desplegado.
     // En local, el EventSource("/stream/...") se redirige a localhost:8000.
     async rewrites() {
-        const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+        // Se evalúa al construir: en Docker el proxy debe ir al servicio api, no a localhost del contenedor
+        const backendUrl = process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
         return [
             {
                 source: "/stream/:path*",
