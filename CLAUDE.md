@@ -175,6 +175,6 @@ postgresql+asyncpg://postgres:xiima_pass@localhost:5433/xiimalab
 
 - **`scraper` uses asyncpg directly** (not SQLAlchemy) for bulk upserts — don't refactor this to ORM without benchmarking.
 - **`parser.py` is browser-free** and fully unit-tested. Keep scraping logic out of it — `scraper.py` handles the browser, `parser.py` handles transformation only.
-- **Frontend builds from repo root** using `Dockerfile.frontend` (not `./frontend/`). The `docker-compose.yml` `frontend` service uses `build: ./frontend` which is currently mismatched — the correct context is the repo root with `dockerfile: Dockerfile.frontend`.
+- **Frontend builds from repo root** using `Dockerfile.frontend` (standalone output is enabled only there via `NEXT_OUTPUT_STANDALONE=1`; Vercel builds stay unchanged). Inside Docker the Next.js server reaches the API through `INTERNAL_API_URL=http://api:8000`.
 - **`services/automation/`** does not yet exist. It will contain Puppeteer-based snapshot logic (`snap_engine.js`).
 - **`docker-compose.override.yml`** is gitignored — use it to layer local overrides (e.g., enabling/disabling the `db` service) without touching the base compose file.

@@ -68,7 +68,7 @@ Hub personal de IA y Blockchain: portafolio de proyectos conectado a hackatones 
 - [ ] Tests del frontend para el agregador de hackatones y el cálculo de avance
 - [ ] Añadir un archivo LICENSE
 - [ ] Limpiar la raíz del repo: logs (*.log, ts_errors.txt) y reportes .md antiguos a docs/
-- [ ] Resolver el desajuste del servicio frontend en docker-compose.yml (contexto de build)
+- [x] Resolver el desajuste del servicio frontend en docker-compose.yml (contexto de build)
 - [x] Unir la rama ui/premium-design-system a main
 - [x] Unir a main las ramas de tracks, dashboard, bounties, Skills, perfil, snapshots y recursos
 - [x] Actualizar Next.js al último parche de 14.2 (14.2.35)
