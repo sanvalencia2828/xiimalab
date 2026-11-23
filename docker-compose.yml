@@ -256,13 +256,19 @@ services:
   # Next.js Frontend
   # ─────────────────────────────────────────────
   frontend:
-    build: ./frontend
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      args:
+        # Se incrusta en el bundle del navegador, que llega a la API por el puerto publicado
+        NEXT_PUBLIC_API_URL: http://localhost:8000
     container_name: xiima_frontend
     restart: always
     ports:
       - "3000:3000"
     environment:
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
+      # El servidor Next.js (dentro de la red de Docker) usa el nombre del servicio; ver lib/api.ts
+      - INTERNAL_API_URL=http://api:8000
     depends_on:
       api:
         condition: service_healthy
