@@ -23,12 +23,23 @@ Usa `@nombre-agente` para delegar tareas especializadas. Están definidos en `.c
 | `@frontend-agent` | Páginas Next.js, componentes, Server Actions, UI/UX |
 | `@blockchain-agent` | Wallet Stellar, claimable balances, escrow educativo |
 | `@devops-agent` | Docker, env vars, scraper, debugging de servicios |
+| `@code-reviewer` | Revisar cambios antes de commit (solo reporta) |
+| `@security` | Wallets, firmas, Supabase/RLS, secretos, endpoints (solo reporta) |
+| `@tester` | Escribir y correr tests con vitest y pytest |
+| `@db-analyst` | Consultas de solo lectura a Supabase (MCP `supabase`, read_only) |
+| `@hackathon-scout` | Buscar hackatones en Devfolio que encajen con tus proyectos (MCP `devfolio`) |
+| `@browser-tester` | Probar páginas en navegador real con Playwright (MCP privado) |
+| `@github-pr` | Abrir PRs y gestionar issues de sanvalencia2828/xiimalab (MCP `github`, sin push ni merge) |
 
 **Ejemplo de uso:**
 ```
 @backend-agent crea un nuevo agente Python para análisis de mercado
 @frontend-agent añade la página /staking con el componente EscrowSection
 ```
+
+MCP del proyecto en `.mcp.json`: `supabase` (solo lectura, requiere la variable de entorno `SUPABASE_PROJECT_REF`), `devfolio` (requiere `DEVFOLIO_MCP_API_KEY` en el entorno de la terminal, no solo en `.env`) y `github` (requiere `GITHUB_PAT`).
+
+Skills del repo en `.claude/skills/`: `testing` (dónde va cada test y cómo correrlo).
 
 ## Hooks automáticos (`.claude/settings.local.json`)
 
