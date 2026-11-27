@@ -4,8 +4,8 @@ routes/staking.py
 Proof of Skill — Endpoints de recompensas
 
 POST /staking/hotmart-webhook    → Recibe compra de Hotmart, crea escrow
-POST /staking/aura-milestone     → Registra imagen procesada en AURA
-POST /staking/hackathon-apply    → Registra aplicación a hackatón
+POST /staking/aura-milestone     → Registra imagen procesada en AURA   (X-Internal-Token)
+POST /staking/hackathon-apply    → Registra aplicación a hackatón      (X-Internal-Token)
 GET  /staking/status/{user_id}   → Estado de escrows y progreso
 ─────────────────────────────────────────────────────────────────────────────
 """
@@ -17,8 +17,10 @@ import logging
 import os
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel, Field
+import re
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,6 +40,15 @@ log = logging.getLogger("xiima.routes.staking")
 router = APIRouter()
 
 HOTMART_WEBHOOK_SECRET: str = os.environ.get("HOTMART_WEBHOOK_SECRET", "")
+# Token compartido entre servicios internos (Next.js / workers) y esta API.
+INTERNAL_API_TOKEN: str = os.environ.get("INTERNAL_API_TOKEN", "")
+# Tope por escrow para que un payload manipulado no pueda pedir montos arbitrarios.
+STAKING_MAX_XLM: float = float(os.environ.get("STAKING_MAX_XLM", "100"))
+# Lista de productos de Hotmart permitidos (separados por coma). Vacía = todos.
+HOTMART_ALLOWED_PRODUCT_IDS: set[str] = {
+    p.strip() for p in os.environ.get("HOTMART_ALLOWED_PRODUCT_IDS", "").split(",") if p.strip()
+}
+STELLAR_PUBKEY_RE = re.compile(r"^G[A-Z2-7]{55}$")
 
 
 # ─────────────────────────────────────────────
@@ -69,17 +80,34 @@ class HackathonApplyPayload(BaseModel):
 # ─────────────────────────────────────────────
 # Verificación de firma Hotmart (HMAC-SHA256)
 # ─────────────────────────────────────────────
-def _verify_hotmart_signature(payload: bytes, signature: str) -> bool:
-    """Verifica la firma HMAC del webhook de Hotmart."""
+def _verify_hotmart_request(raw_body: bytes, hottok: str | None, signature: str | None) -> bool:
+    """
+    Verifica que el webhook viene de Hotmart. Acepta:
+      - X-HOTMART-HOTTOK igual al token de la cuenta (método oficial de Hotmart), o
+      - X-Hotmart-Signature = HMAC-SHA256 hex del cuerpo crudo con el mismo secreto.
+    Sin secreto configurado o sin cabecera, se rechaza (nunca se omite la verificación).
+    """
     if not HOTMART_WEBHOOK_SECRET:
-        log.warning("HOTMART_WEBHOOK_SECRET no configurado — omitiendo verificación")
+        return False
+    if hottok and hmac.compare_digest(hottok.encode(), HOTMART_WEBHOOK_SECRET.encode()):
         return True
-    expected = hmac.new(
-        HOTMART_WEBHOOK_SECRET.encode(),
-        payload,
-        hashlib.sha256,
-    ).hexdigest()
-    return hmac.compare_digest(expected, signature)
+    if signature:
+        expected = hmac.new(HOTMART_WEBHOOK_SECRET.encode(), raw_body, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, signature)
+    return False
+
+
+async def require_internal_token(x_internal_token: str | None = Header(default=None)) -> None:
+    """Protege endpoints que liberan fondos: solo los llaman servicios internos."""
+    if not INTERNAL_API_TOKEN:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="INTERNAL_API_TOKEN no configurado",
+        )
+    if not x_internal_token or not hmac.compare_digest(
+        x_internal_token.encode(), INTERNAL_API_TOKEN.encode()
+    ):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No autorizado")
 
 
 # ─────────────────────────────────────────────
@@ -87,21 +115,42 @@ def _verify_hotmart_signature(payload: bytes, signature: str) -> bool:
 # ─────────────────────────────────────────────
 @router.post("/hotmart-webhook", status_code=status.HTTP_201_CREATED)
 async def hotmart_webhook(
-    payload: HotmartWebhookPayload,
+    request: Request,
+    x_hotmart_hottok: str | None = Header(default=None),
     x_hotmart_signature: str | None = Header(default=None),
 ):
     """
     Recibe una notificación de compra de Hotmart y crea el Claimable
     Balance en Stellar para el estudiante.
     """
-    # Verificación de firma (opcional si está configurada)
-    if x_hotmart_signature and not _verify_hotmart_signature(
-        payload.model_dump_json().encode(), x_hotmart_signature
-    ):
+    if not HOTMART_WEBHOOK_SECRET:
+        log.error("HOTMART_WEBHOOK_SECRET no configurado — webhook rechazado")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Webhook no configurado",
+        )
+
+    raw_body = await request.body()
+    if not _verify_hotmart_request(raw_body, x_hotmart_hottok, x_hotmart_signature):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Firma de webhook inválida",
+            detail="Firma de webhook inválida o ausente",
         )
+
+    try:
+        payload = HotmartWebhookPayload.model_validate_json(raw_body)
+    except ValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=exc.errors())
+
+    if HOTMART_ALLOWED_PRODUCT_IDS and payload.product_id not in HOTMART_ALLOWED_PRODUCT_IDS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Producto no permitido")
+    if payload.amount_xlm > STAKING_MAX_XLM:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"amount_xlm supera el máximo permitido ({STAKING_MAX_XLM})",
+        )
+    if not STELLAR_PUBKEY_RE.match(payload.stellar_pubkey):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="stellar_pubkey inválida")
 
     try:
         result = await create_staking_escrow(
@@ -131,7 +180,7 @@ async def hotmart_webhook(
         )
 
 
-@router.post("/aura-milestone")
+@router.post("/aura-milestone", dependencies=[Depends(require_internal_token)])
 async def aura_milestone(payload: AuraMilestonePayload):
     """
     Notifica que el usuario procesó N imágenes en AURA.
@@ -151,7 +200,7 @@ async def aura_milestone(payload: AuraMilestonePayload):
         )
 
 
-@router.post("/hackathon-apply")
+@router.post("/hackathon-apply", dependencies=[Depends(require_internal_token)])
 async def hackathon_apply(payload: HackathonApplyPayload):
     """
     Registra que el usuario aplicó a una hackatón (scraped de DoraHacks/Devpost).

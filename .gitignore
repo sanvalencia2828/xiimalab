@@ -56,3 +56,6 @@ tmp/
 temp/
 snapshots/
 tsconfig.tsbuildinfo
+
+# Configuración local de Claude Code (puede contener claves)
+.claude/settings.local.json
