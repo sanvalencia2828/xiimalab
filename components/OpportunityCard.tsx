@@ -9,6 +9,7 @@ import SkillGapOverview from "./SkillGapOverview";
 
 import { applyToHackathonAction } from "@/app/actions/hackathons";
 import { useWallet } from "@/lib/WalletContext";
+import { VerifyWalletButton } from "./VerifyWalletButton";
 
 export type HackathonData = {
     id: string;
@@ -34,13 +35,14 @@ export type HackathonData = {
 };
 
 export function OpportunityCard({ data, userSkills = [] }: { data: HackathonData, userSkills?: string[] }) {
-    const [status, setStatus] = useState<"idle" | "applying" | "applied" | "missing_wallet">("idle");
+    const [status, setStatus] = useState<"idle" | "applying" | "applied" | "missing_wallet" | "needs_verification">("idle");
+    const [applyError, setApplyError] = useState<string | null>(null);
     const [showRoadmap, setShowRoadmap] = useState(false);
     const { studentAddress, isLoaded } = useWallet();
     const router = useRouter();
 
     const handleApply = async () => {
-        if (status !== "idle" && status !== "missing_wallet") return;
+        if (status === "applying" || status === "applied") return;
         
         if (!isLoaded) return; // Prevent action while hydrating
 
@@ -54,14 +56,17 @@ export function OpportunityCard({ data, userSkills = [] }: { data: HackathonData
         }
 
         setStatus("applying");
-        
+        setApplyError(null);
+
         try {
             const result = await applyToHackathonAction(data.id, studentAddress);
-            
+
             if (result.success) {
                 setStatus("applied");
+            } else if (result.needsVerification) {
+                setStatus("needs_verification");
             } else {
-                console.error("Error al aplicar:", result.error);
+                setApplyError(result.error);
                 setStatus("idle"); // Volver a idle para poder reintentar
             }
         } catch (e) {
@@ -211,6 +216,15 @@ export function OpportunityCard({ data, userSkills = [] }: { data: HackathonData
 
             {/* Acción CTA */}
             <div className="p-4 border-t border-white/[0.06] bg-black/20">
+                {status === "needs_verification" ? (
+                    <VerifyWalletButton
+                        expectedAddress={studentAddress}
+                        onVerified={() => {
+                            setStatus("idle");
+                            void handleApply();
+                        }}
+                    />
+                ) : (
                 <button
                     onClick={handleApply}
                     disabled={status === "applying" || status === "applied"}
@@ -247,6 +261,10 @@ export function OpportunityCard({ data, userSkills = [] }: { data: HackathonData
                         )}
                     </AnimatePresence>
                 </button>
+                )}
+                {applyError && status === "idle" && (
+                    <p className="mt-2 text-xs text-red-400">{applyError}</p>
+                )}
             </div>
 
             {/* Floating Multi-source Match Score Badge */}
