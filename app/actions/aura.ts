@@ -1,5 +1,5 @@
 "use server";
-import { getApiBase, safeFetch } from "@/lib/api";
+import { BACKEND_UNAVAILABLE, getApiBase } from "@/lib/api";
 // getApiBase() called inside each function to avoid module-level null
 
 export async function generateAuraEngagementKitAction(
@@ -9,7 +9,8 @@ export async function generateAuraEngagementKitAction(
     techStack: string[]
 ) {
     try {
-        const apiUrl = getApiBase(); if (!apiUrl) return null as any;
+        const apiUrl = getApiBase();
+        if (!apiUrl) return { error: "No pudimos generar tu kit de engagement", details: BACKEND_UNAVAILABLE, retryable: false };
         const response = await fetch(`${apiUrl}/api/agents/aura/engagement-kit`, {
             method: "POST",
             headers: {
@@ -49,7 +50,8 @@ export async function submitToAuraEngagementPoolAction(studentAddress: string, c
 
 export async function processImageAction(formData: FormData, studentAddress: string) {
     try {
-        const apiUrl = getApiBase(); if (!apiUrl) return null as any;
+        const apiUrl = getApiBase();
+        if (!apiUrl) return { success: false, error: BACKEND_UNAVAILABLE };
         const response = await fetch(`${apiUrl}/api/aura/process-image`, {
             method: "POST",
             body: formData,

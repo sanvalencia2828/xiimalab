@@ -1,6 +1,6 @@
 "use server";
 
-import { getApiBase, safeFetch } from "@/lib/api";
+import { AI_TIMEOUT_MS, getApiBase, safeFetch } from "@/lib/api";
 
 export async function generateProjectAssetsAction(hackathonTitle: string, roadmap: unknown, projectIdea: string): Promise<{ error?: string; [key: string]: unknown }> {
     const base = getApiBase();
@@ -10,6 +10,7 @@ export async function generateProjectAssetsAction(hackathonTitle: string, roadma
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ hackathon_title: hackathonTitle, roadmap, project_idea: projectIdea }),
+        timeoutMs: AI_TIMEOUT_MS,
     });
     return data ?? { error: "No se pudo conectar al AI Coach" };
 }
@@ -22,6 +23,7 @@ export async function generateNetworkingStrategyAction(hackathonTitle: string, m
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ hackathon_title: hackathonTitle, match_score: matchScore, tech_stack: techStack }),
+        timeoutMs: AI_TIMEOUT_MS,
     });
     return data ?? { error: "No se pudo conectar al Connector Agent" };
 }
@@ -46,9 +48,10 @@ export async function runAgentAction(endpointId: string): Promise<{ error?: stri
     const base = getApiBase();
     if (!base) return { error: "Backend no disponible — requiere Docker local" };
 
-    const data = await safeFetch<{ [key: string]: unknown }>(`${base}/api/agents/${endpointId}`, {
+    const data = await safeFetch<{ [key: string]: unknown }>(`${base}/api/agents/${encodeURIComponent(endpointId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        timeoutMs: AI_TIMEOUT_MS,
     });
     return data ?? { error: `No se pudo ejecutar ${endpointId}` };
 }

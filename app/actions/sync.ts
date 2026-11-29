@@ -1,11 +1,14 @@
 "use server";
-import { getApiBase, safeFetch } from "@/lib/api";
+import { BACKEND_UNAVAILABLE, getApiBase } from "@/lib/api";
 // getApiBase() called inside each function to avoid module-level null
 
 import { revalidatePath } from "next/cache";
 
-export async function syncHackathons() {
-    const apiUrl = getApiBase(); if (!apiUrl) return null as any;
+export type SyncResult = { status: string; message?: string; [key: string]: unknown };
+
+export async function syncHackathons(): Promise<SyncResult> {
+    const apiUrl = getApiBase();
+    if (!apiUrl) return { status: "error", message: BACKEND_UNAVAILABLE };
     
     try {
         const response = await fetch(`${apiUrl}/hackathons/sync`, {
@@ -19,7 +22,7 @@ export async function syncHackathons() {
             throw new Error(`Sync failed with status: ${response.status}`);
         }
 
-        const data = await response.json();
+        const data = (await response.json()) as SyncResult;
         
         // Revalidate the hackatones page to show new data
         revalidatePath("/hackatones");

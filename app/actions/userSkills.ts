@@ -1,5 +1,5 @@
 "use server";
-import { getApiBase, safeFetch } from "@/lib/api";
+import { BACKEND_UNAVAILABLE, getApiBase } from "@/lib/api";
 // getApiBase() called inside each function to avoid module-level null
 
 export interface SkillData {
@@ -20,8 +20,9 @@ export async function saveUserSkillsAction(
     }
 
     try {
-        const apiUrl = getApiBase(); if (!apiUrl) return null as any;
-        
+        const apiUrl = getApiBase();
+        if (!apiUrl) return { success: false, error: BACKEND_UNAVAILABLE };
+
         const payload = {
             wallet_address: walletAddress,
             skills: skills.map(s => ({
@@ -56,6 +57,15 @@ export async function saveUserSkillsAction(
     }
 }
 
+interface RawSkill {
+    name: string;
+    level: number;
+    category: string;
+    market_demand: number;
+    years_experience: number;
+    last_used?: string;
+}
+
 export async function loadUserSkillsAction(
     walletAddress: string
 ): Promise<{ skills: SkillData[]; error?: string }> {
@@ -64,8 +74,9 @@ export async function loadUserSkillsAction(
     }
 
     try {
-        const apiUrl = getApiBase(); if (!apiUrl) return null as any;
-        const response = await fetch(`${apiUrl}/skills/user/${walletAddress}`);
+        const apiUrl = getApiBase();
+        if (!apiUrl) return { skills: [], error: BACKEND_UNAVAILABLE };
+        const response = await fetch(`${apiUrl}/skills/user/${encodeURIComponent(walletAddress)}`);
 
         if (!response.ok) {
             return { skills: [], error: "Error cargando skills" };
@@ -73,7 +84,7 @@ export async function loadUserSkillsAction(
 
         const data = await response.json();
         return {
-            skills: (data.skills || []).map((s: any) => ({
+            skills: (Array.isArray(data.skills) ? (data.skills as RawSkill[]) : []).map((s) => ({
                 name: s.name,
                 level: s.level,
                 category: s.category,
@@ -106,9 +117,10 @@ export async function logPracticeSessionAction(
     }
 
     try {
-        const apiUrl = getApiBase(); if (!apiUrl) return null as any;
+        const apiUrl = getApiBase();
+        if (!apiUrl) return { success: false, error: BACKEND_UNAVAILABLE };
         const response = await fetch(
-            `${apiUrl}/skills/user/${walletAddress}/practice?skill_name=${encodeURIComponent(skillName)}&minutes=${minutes}`,
+            `${apiUrl}/skills/user/${encodeURIComponent(walletAddress)}/practice?skill_name=${encodeURIComponent(skillName)}&minutes=${minutes}`,
             { method: "POST" }
         );
 

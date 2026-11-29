@@ -50,16 +50,25 @@ export function apiResponse<T>(
     return NextResponse.json(response, { status: statusCode });
 }
 
+/** Mensaje común cuando no hay backend FastAPI (p. ej. en Vercel sin Docker). */
+export const BACKEND_UNAVAILABLE = "Backend no disponible en este entorno";
+
+/** Timeout por defecto de safeFetch. Las llamadas que esperan a un LLM deben usar AI_TIMEOUT_MS. */
+export const DEFAULT_TIMEOUT_MS = 5_000;
+export const AI_TIMEOUT_MS = 60_000;
+
 /**
  * Safe fetch wrapper — returns null instead of throwing on connection errors.
  * Callers can then use fallback data.
+ * `timeoutMs` (default 5 s) — usa AI_TIMEOUT_MS para endpoints que llaman a modelos de IA.
  */
 export async function safeFetch<T>(
     url: string,
-    options?: RequestInit,
+    options?: RequestInit & { timeoutMs?: number },
 ): Promise<T | null> {
+    const { timeoutMs = DEFAULT_TIMEOUT_MS, ...init } = options ?? {};
     try {
-        const res = await fetch(url, { ...options, signal: AbortSignal.timeout(5000) });
+        const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
         if (!res.ok) return null;
         return (await res.json()) as T;
     } catch {

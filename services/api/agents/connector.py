@@ -56,23 +56,29 @@ class ConnectorAgent:
         if not data:
             return {"error": "Failed to generate networking strategy"}
 
-        # Store in memory
-        await store_memory(
-            self.db,
-            agent_id="connector",
-            topic=f"networking-{hackathon_title.lower().replace(' ', '-')}",
-            content=data
-        )
+        # Memoria y señal son secundarias: si fallan, la estrategia (ya generada y pagada)
+        # se devuelve igual al usuario.
+        try:
+            await store_memory(
+                self.db,
+                agent_id="connector",
+                topic=f"networking-{hackathon_title.lower().replace(' ', '-')}",
+                content=data
+            )
+        except Exception as exc:
+            log.warning("No se pudo guardar la estrategia en memoria: %s", exc)
 
-        # Emit signal that outreach is ready
-        await self.orchestrator.emit_signal(
-            source="connector",
-            signal_type="outreach_draft_ready",
-            payload={
-                "hackathon_title": hackathon_title,
-                "strategy": data.get("xmtp_strategy")
-            }
-        )
+        try:
+            await self.orchestrator.emit_signal(
+                source="connector",
+                signal_type="outreach_draft_ready",
+                payload={
+                    "hackathon_title": hackathon_title,
+                    "strategy": data.get("xmtp_strategy")
+                }
+            )
+        except Exception as exc:
+            log.warning("No se pudo emitir la señal outreach_draft_ready: %s", exc)
 
         return data
 
