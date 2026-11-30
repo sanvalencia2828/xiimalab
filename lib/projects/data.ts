@@ -67,10 +67,10 @@ export const PROJECTS: ProjectCardProps[] = [
     },
     {
         title: "Rastreador · Londrina Radar Comercial",
-        description: "Plataforma geoespacial open source que rastrea comercios y polos emergentes en Londrina (PR) — heatmap de densidad, clustering de polos y ETL de datos CNPJ, sin APIs comerciales",
+        description: "Rastreador comercial de Londrina y Arapongas: mapa de comercios y clientes propios, ruta del día en el móvil, registro de visitas y cobertura por ciudad, sin APIs pagas",
         status: "active",
-        stack: ["Next.js", "React", "MapLibre GL", "FastAPI", "PostGIS", "Python", "Docker"],
-        metrics: { comercios: "2.7k", polos: 5, "apis pagas": 0 },
+        stack: ["Next.js", "FastAPI", "PostGIS", "MapLibre GL", "Python", "Docker"],
+        metrics: { ciudades: 2, comercios: "2.7k", "apis pagas": 0 },
         accentColor: "#22d3ee",
         githubUrl: "https://github.com/sanvalencia2828/Rastreador",
     },
