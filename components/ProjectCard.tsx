@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { CheckCircle2, Circle, Clock, ExternalLink, Github } from "lucide-react";
 import ProjectProgressPanel from "@/components/ProjectProgressPanel";
 import type { ProjectProgress } from "@/lib/projects/progress";
+import type { ProjectTheme } from "@/lib/projects/themes";
 
 export type ProjectStatus = "active" | "in-development" | "paused" | "completed";
 
@@ -19,6 +20,8 @@ export interface ProjectCardProps {
     description: string;
     status: ProjectStatus;
     stack: string[];
+    /** Temas para recomendar hackatones */
+    themes?: ProjectTheme[];
     dockerActive?: boolean;
     metrics?: Record<string, string | number>;
     url?: string;

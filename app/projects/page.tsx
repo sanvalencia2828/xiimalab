@@ -179,7 +179,7 @@ export default function ProjectsPage() {
                         <div className="sticky top-6">
                             <ProjectHackathonPanel
                                 projectTitle={selectedProject.title}
-                                projectStack={selectedProject.stack}
+                                projectThemes={selectedProject.themes}
                                 accentColor={selectedProject.accentColor}
                                 onClose={() => setSelectedProject(null)}
                             />
