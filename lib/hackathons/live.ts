@@ -20,7 +20,7 @@
 import { unstable_cache } from "next/cache";
 import type { AggregatedHackathon } from "@/lib/types";
 import { computeMatchScore } from "@/lib/hackathons/match";
-import { isStillOpenSomewhere } from "@/lib/hackathons/format";
+import { isStillOpenSomewhere, opensLater } from "@/lib/hackathons/format";
 
 export type LiveSource = "dorahacks" | "devpost" | "devfolio";
 
@@ -309,6 +309,12 @@ export function parseDevfolio(raw: unknown): AggregatedHackathon | null {
     const slug = str(raw.slug);
     const setting = isObj(raw.hackathon_setting) ? raw.hackathon_setting : {};
     const sub = str(setting.subdomain) || slug;
+
+    // Devfolio lista como "Upcoming" las que aún no abren inscripciones ("Applications Open"
+    // en el futuro); la API con is_open=true también las devuelve. No están abiertas: fuera.
+    // Nombre del campo no verificado contra la API (sin acceso desde el entorno de desarrollo);
+    // si no viene, no se oculta nada.
+    if (opensLater(str(setting.reg_starts_at) || str(raw.reg_starts_at))) return null;
 
     const prizes = Array.isArray(raw.prizes) ? raw.prizes : [];
     const prize_pool = Math.round(

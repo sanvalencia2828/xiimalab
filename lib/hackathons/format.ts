@@ -109,6 +109,17 @@ export function isStillOpenSomewhere(deadline: string | null | undefined, now: D
     return !Number.isNaN(end) && end > now.getTime();
 }
 
+/**
+ * true si la convocatoria aún no abre inscripciones (fecha de apertura en el futuro).
+ * Sin fecha o con una inválida devuelve false: no se oculta nada por falta de datos.
+ */
+export function opensLater(opensAt: string | null | undefined, now: Date = new Date()): boolean {
+    const raw = opensAt?.trim() ?? "";
+    if (!raw) return false;
+    const at = new Date(raw).getTime();
+    return !Number.isNaN(at) && at > now.getTime();
+}
+
 /** Para guardar en una columna `date`: el día UTC de la fecha de cierre ("YYYY-MM-DD"). */
 export function deadlineDateUtc(deadline: string | null | undefined): string | null {
     const raw = deadline?.trim() ?? "";

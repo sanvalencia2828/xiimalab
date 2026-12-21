@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deadlineDateUtc, describeClosing, isStillOpenSomewhere } from "./format";
+import { deadlineDateUtc, describeClosing, isStillOpenSomewhere, opensLater } from "./format";
 
 const SP = "America/Sao_Paulo"; // UTC-3, sin horario de verano
 
@@ -66,5 +66,17 @@ describe("deadlineDateUtc (columna date de los snapshots)", () => {
         expect(deadlineDateUtc("2026-12-21")).toBe("2026-12-21");
         expect(deadlineDateUtc("2026-12-22T02:59:00.000Z")).toBe("2026-12-22");
         expect(deadlineDateUtc("")).toBeNull();
+    });
+});
+
+describe("opensLater (convocatorias que aún no abren)", () => {
+    const now = new Date("2026-12-21T12:00:00Z");
+    it("oculta las que abren en el futuro, como una que abre el 25 dic", () => {
+        expect(opensLater("2026-12-25T00:00:00.000Z", now)).toBe(true);
+    });
+    it("no oculta las ya abiertas ni las que no traen fecha", () => {
+        expect(opensLater("2026-12-01T00:00:00.000Z", now)).toBe(false);
+        expect(opensLater("", now)).toBe(false);
+        expect(opensLater("no es fecha", now)).toBe(false);
     });
 });
