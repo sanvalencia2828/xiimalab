@@ -1,14 +1,17 @@
+import { describeClosing, SERVER_TIME_ZONE } from "@/lib/hackathons/format";
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getLiveHackathons } from "@/lib/hackathons/live";
 
 export const dynamic = "force-dynamic";
 
+/** Días de calendario hasta el cierre, en la zona horaria configurada (el servidor corre en UTC). */
 function getDaysUntilDeadline(deadline: string): number {
-    const now = new Date();
-    const target = new Date(deadline);
-    const diff = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    return Math.max(0, diff);
+    return describeClosing(deadline, new Date(), SERVER_TIME_ZONE).days ?? 0;
+}
+
+function isClosed(deadline: string): boolean {
+    return describeClosing(deadline, new Date(), SERVER_TIME_ZONE).closed;
 }
 
 function calcPriority(hack: {
@@ -73,7 +76,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Filter by days window
-    const filtered = hackathons.filter(h => getDaysUntilDeadline(h.deadline) <= daysWindow);
+    const filtered = hackathons.filter(h => !isClosed(h.deadline) && getDaysUntilDeadline(h.deadline) <= daysWindow);
     const pool = filtered.length > 0 ? filtered : hackathons;
 
     // Calculate priorities

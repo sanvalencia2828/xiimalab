@@ -7,7 +7,7 @@
  * no lo toca.
  */
 import type { Bounty } from "@/lib/bounties/parse";
-import { isUsdPrize } from "@/lib/hackathons/format";
+import { deadlineDateUtc, isUsdPrize } from "@/lib/hackathons/format";
 import type { AggregatedHackathon } from "@/lib/types";
 
 export interface SnapshotRow {
@@ -33,7 +33,7 @@ export function hackathonRow(h: AggregatedHackathon, seenAt: string): SnapshotRo
         id: h.id,
         source: h.source,
         title: h.title,
-        deadline: h.deadline || null,
+        deadline: deadlineDateUtc(h.deadline), // columna date: día UTC, como antes
         prize_usd: isUsdPrize(h.prize_pool, h.prize_currency, h.prize_unverified) ? h.prize_pool : null,
         prize_amount: amount,
         prize_currency: amount ? h.prize_currency ?? null : null,

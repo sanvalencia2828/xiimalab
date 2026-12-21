@@ -1,5 +1,6 @@
 "use server";
 
+import { describeClosing, SERVER_TIME_ZONE } from "@/lib/hackathons/format";
 import { supabase } from "@/lib/supabase";
 import { getLiveHackathons } from "@/lib/hackathons/live";
 
@@ -51,9 +52,13 @@ export interface PrioritiesResponse {
     generated_at: string;
 }
 
+/** Días de calendario hasta el cierre, en la zona horaria configurada (el servidor corre en UTC). */
 function getDaysUntilDeadline(deadline: string): number {
-    const diff = Math.ceil((new Date(deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    return Math.max(0, diff);
+    return describeClosing(deadline, new Date(), SERVER_TIME_ZONE).days ?? 0;
+}
+
+function isClosed(deadline: string): boolean {
+    return describeClosing(deadline, new Date(), SERVER_TIME_ZONE).closed;
 }
 
 function calcPriority(hack: { match_score: number; prize_pool: number; deadline: string }) {
@@ -103,7 +108,7 @@ export async function getPrioritiesAction(daysWindow: number = 60): Promise<Prio
     }
 
     // Filter to daysWindow
-    const pool = hackathons.filter(h => getDaysUntilDeadline(h.deadline) <= daysWindow);
+    const pool = hackathons.filter(h => !isClosed(h.deadline) && getDaysUntilDeadline(h.deadline) <= daysWindow);
     const workPool = pool.length > 0 ? pool : hackathons;
 
     // ── Skill Relevance Analysis ──────────────────────────────────────────

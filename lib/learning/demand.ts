@@ -4,7 +4,7 @@
  * etiquetas coinciden con las skills del track, sus premios en USD y cuántas
  * cierran pronto. Cálculo puro: recibe las convocatorias ya obtenidas.
  */
-import { isUsdPrize } from "@/lib/hackathons/format";
+import { describeClosing, isUsdPrize, SERVER_TIME_ZONE } from "@/lib/hackathons/format";
 import { matchSkills } from "./connect";
 import type { Track } from "./tracks";
 
@@ -43,12 +43,9 @@ export function trackSkills(track: Track): string[] {
     return Array.from(new Set(track.phases.flatMap((phase) => phase.skills)));
 }
 
+/** Días de calendario hasta el cierre (zona configurada: esto corre en el servidor); null si no tiene fecha o ya cerró. */
 function daysUntil(deadline: string, now: Date): number | null {
-    const m = deadline.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return null;
-    const end = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-    return Math.round((end - today) / 86_400_000);
+    return describeClosing(deadline, now, SERVER_TIME_ZONE).days;
 }
 
 /** Tracks ordenados de más a menos demandado. Sin convocatorias devuelve [] (no hay ranking que mostrar). */

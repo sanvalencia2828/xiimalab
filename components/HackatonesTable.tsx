@@ -5,6 +5,7 @@
  * Vista tabla para /hackatones — datos en tiempo real desde Devfolio MCP + DoraHacks + Devpost
  */
 
+import { describeClosing } from "@/lib/hackathons/format";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -13,6 +14,7 @@ import {
     Globe, Bot, Zap, AlertCircle,
 } from "lucide-react";
 import type { ActiveHackathon } from "@/lib/supabase";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 
 // ── Tipos ─────────────────────────────────────────────────────────
 type SortKey = "title" | "prize_pool" | "match_score" | "deadline" | "source";
@@ -57,9 +59,11 @@ function MatchBar({ score }: { score: number }) {
 }
 
 function DaysLeft({ deadline }: { deadline: string }) {
+    const hydrated = useHydrated();
     if (!deadline) return <span className="text-slate-500 text-xs">–</span>;
-    const days = Math.ceil((new Date(deadline).getTime() - Date.now()) / 86400000);
-    if (days < 0)   return <span className="text-slate-500 text-xs">Cerrado</span>;
+    if (!hydrated) return <span className="text-xs">&nbsp;</span>;
+    const { closed, days } = describeClosing(deadline);
+    if (closed || days === null) return <span className="text-slate-500 text-xs">{closed ? "Cerrado" : "–"}</span>;
     if (days === 0) return <span className="text-red-400 text-xs font-semibold">Hoy</span>;
     return (
         <span className={`text-xs ${days <= 14 ? "text-red-400" : "text-slate-400"}`}>
@@ -297,7 +301,7 @@ export default function HackatonesTable({ data, isLoading, error }: HackatonesTa
                                         </td>
 
                                         {/* Cierre */}
-                                        <td className="px-4 py-3 text-right" suppressHydrationWarning>
+                                        <td className="px-4 py-3 text-right">
                                             <DaysLeft deadline={h.deadline} />
                                         </td>
 

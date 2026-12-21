@@ -3,6 +3,7 @@
  * Cruce de una fase con las hackatones abiertas y con los proyectos del
  * portafolio, por coincidencia entre sus skills y las etiquetas o el stack.
  */
+import { describeClosing } from "@/lib/hackathons/format";
 import { SKILL_SYNONYMS } from "@/lib/hackathons/match";
 import type { Phase } from "./tracks";
 
@@ -77,14 +78,8 @@ export function projectsForPhase(phase: Phase, projects: ProjectLike[]): PhasePr
         .map(({ p, skills }) => ({ title: p.title, url: p.liveUrl ?? p.githubUrl ?? null, matchedSkills: skills }));
 }
 
-/** "Cierra hoy" · "Cierra mañana" · "Cierra en 5 días", a partir de "YYYY-MM-DD". */
+/** "Cierra hoy" · "Cierra mañana" · "Cierra en 5 días", en la zona horaria del usuario. */
 export function closesIn(deadline: string, now: Date = new Date()): { label: string; urgent: boolean } {
-    const m = deadline.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return { label: "Sin fecha de cierre", urgent: false };
-    const end = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const days = Math.round((end - today) / 86_400_000);
-    if (days < 0) return { label: "Cerrada", urgent: false };
-    const label = days === 0 ? "Cierra hoy" : days === 1 ? "Cierra mañana" : `Cierra en ${days} días`;
-    return { label, urgent: days < 3 };
+    const { label, urgent } = describeClosing(deadline, now);
+    return { label, urgent };
 }

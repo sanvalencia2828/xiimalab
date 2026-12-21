@@ -1,5 +1,6 @@
 "use client";
 
+import { describeClosing } from "@/lib/hackathons/format";
 import { motion, type Variants } from "framer-motion";
 import { Trophy, Tag, Clock, TrendingUp, ExternalLink, Bot, Globe, Zap } from "lucide-react";
 
@@ -66,9 +67,7 @@ export default function DoraHacksFeed({ hackathons, showSource = false }: DoraHa
     const otherHackathons = hackathons.filter(h => !h.strategic_category || h.strategic_category === "Network Opportunity");
 
     const renderHackathonItem = (h: Hackathon) => {
-        const daysLeft = Math.ceil(
-            (new Date(h.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-        );
+        const daysLeft = describeClosing(h.deadline).days ?? 0;
         const isHighMatch = h.matchScore >= 85;
 
         return (

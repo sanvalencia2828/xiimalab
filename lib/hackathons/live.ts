@@ -20,6 +20,7 @@
 import { unstable_cache } from "next/cache";
 import type { AggregatedHackathon } from "@/lib/types";
 import { computeMatchScore } from "@/lib/hackathons/match";
+import { isStillOpenSomewhere } from "@/lib/hackathons/format";
 
 export type LiveSource = "dorahacks" | "devpost" | "devfolio";
 
@@ -68,10 +69,19 @@ function num(v: unknown): number {
 function toIsoDate(d: Date | null): string {
     return d && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : "";
 }
-function isUpcoming(isoDate: string): boolean {
-    if (!isoDate) return false;
-    const today = new Date().toISOString().slice(0, 10);
-    return isoDate >= today;
+/**
+ * Fecha de cierre conservando la hora cuando la fuente la da: "2026-12-22T02:59:00.000Z".
+ * Recortarla al día UTC movía el cierre un día para quien está al oeste de UTC.
+ * Un texto que ya es solo día ("2026-12-21") se deja tal cual: cierra al final de ese día.
+ */
+function toDeadline(value: Date | string | null): string {
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return value.trim();
+    const d = typeof value === "string" ? new Date(value) : value;
+    return d && !Number.isNaN(d.getTime()) ? d.toISOString() : "";
+}
+/** Sigue abierta en alguna zona horaria; el navegador oculta luego las ya cerradas en la del usuario. */
+function isUpcoming(deadline: string): boolean {
+    return isStillOpenSomewhere(deadline);
 }
 function uniq(list: string[]): string[] {
     const seen = new Set<string>();
@@ -172,9 +182,9 @@ export function parseDoraHacks(raw: unknown): AggregatedHackathon | null {
     if (typeof endRaw === "number" || /^\d{9,13}$/.test(str(endRaw))) {
         let ts = Number(endRaw);
         if (ts < 1e12) ts *= 1000; // epoch en segundos
-        deadline = toIsoDate(new Date(ts));
+        deadline = toDeadline(new Date(ts));
     } else if (str(endRaw)) {
-        deadline = toIsoDate(new Date(str(endRaw)));
+        deadline = toDeadline(str(endRaw));
     }
 
     const tags = uniq([...splitList(raw.tags), ...splitList(raw.ecosystem)]).slice(0, 8);
@@ -321,7 +331,7 @@ export function parseDevfolio(raw: unknown): AggregatedHackathon | null {
             prize_currency: prize_pool > 0 ? "USD" : null, // solo se suman premios en USD/USDC/USDT
             prize_unverified: prize_pool > DEVFOLIO_MAX_VERIFIED_PRIZE_USD,
             tags,
-            deadline: toIsoDate(endsAt ? new Date(endsAt) : null),
+            deadline: toDeadline(endsAt || null),
             source_url: sub ? `https://${sub}.devfolio.co/` : "https://devfolio.co/hackathons",
             source: "devfolio",
             city: city || null,

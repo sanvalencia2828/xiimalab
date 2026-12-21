@@ -1,5 +1,6 @@
 "use client";
 
+import { describeClosing } from "@/lib/hackathons/format";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Sparkles, ArrowRight, Loader2, Trophy, Target } from "lucide-react";
@@ -95,9 +96,8 @@ export default function BestMatchHero({ hackathons: propHackathons }: BestMatchH
         );
     }
 
-    const daysLeft = Math.max(0, Math.ceil(
-        (new Date(bestMatch.deadline).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
-    ));
+    const closing = describeClosing(bestMatch.deadline);
+    const daysLeft = closing.days ?? 0;
 
     return (
         <motion.div
@@ -143,7 +143,7 @@ export default function BestMatchHero({ hackathons: propHackathons }: BestMatchH
                                 </div>
                             )}
                             <div className="text-xs text-slate-500">
-                                {daysLeft === 0 ? "Cierra hoy" : `${daysLeft}d restantes`}
+                                {closing.closed ? "Cerrada" : daysLeft === 0 ? "Cierra hoy" : `${daysLeft}d restantes`}
                             </div>
                         </div>
 
