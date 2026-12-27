@@ -74,4 +74,13 @@ export const PROJECTS: ProjectCardProps[] = [
         accentColor: "#22d3ee",
         githubUrl: "https://github.com/sanvalencia2828/Rastreador",
     },
+    {
+        title: "Panel financiero",
+        description: "Gastos del mes, seguimiento de pools de liquidez, valor en riesgo (VaR) y escenarios de DCA — sin servidor, los datos se quedan en tu navegador",
+        status: "active",
+        stack: ["HTML5", "JavaScript", "Raydium", "Solana"],
+        metrics: { herramientas: 7, dependencias: 0, servidor: "no" },
+        accentColor: "#4cc3b0",
+        liveUrl: "https://xiimalab.xyz/panel-financiero/index.html",
+    },
 ];
