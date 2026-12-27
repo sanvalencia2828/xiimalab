@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cuándo gana tu pool</title>
+<meta name="claude:search" content="Panel de finanzas y pools de liquidez: gastos del mes, seguimiento de una posición, valor en riesgo (VaR), escenarios de DCA, comparación de Raydium y Uniswap, y cálculo del día en que un pool cubre sus gastos, con gráfico.">
+<style>
+:root{--bg:#f3f6f5;--card:#fff;--ink:#14211f;--mute:#566662;--line:#d5dedb;--acc:#0f6e62;--bad:#b23a2e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1716;--card:#172220;--ink:#e6efec;--mute:#9bada8;--line:#2b3a37;--acc:#4cc3b0;--bad:#f08a7c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1716;--card:#172220;--ink:#e6efec;--mute:#9bada8;--line:#2b3a37;--acc:#4cc3b0;--bad:#f08a7c;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:auto;padding:24px 16px;display:grid;gap:16px}h1,h2{margin:0;text-wrap:balance}h1{font-size:26px}h2{font-size:17px;margin-bottom:10px}p{margin:0}
+.c{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.g{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+label{display:grid;gap:3px;font-size:13px;color:var(--mute);align-content:end}
+input,select{font:inherit;width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.big{font-size:30px;font-weight:700;color:var(--acc);line-height:1.2}.no{color:var(--bad)}.m{color:var(--mute);font-size:13px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+svg{width:100%;height:auto;display:block}.w{overflow-x:auto}a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Cuándo gana tu pool</h1><p class="m">Tus gastos del mes, tu posición, su riesgo, escenarios de compra, Raydium frente a Uniswap y los días que un pool necesita para pagar sus gastos. Datos de pools de Raydium del 25/12/2026; puedes editarlos.</p></header>
+<div id="t_alert" role="status"></div>
+<section class="c" id="g_box"><h2>Mis gastos del mes</h2>
+<p class="m" style="margin-bottom:10px">Marca lo que ya pagaste o apartaste. Puedes cambiar los montos. Se guarda solo en este navegador.</p>
+<div class="g">
+<label>Mes<input id="g_mes" type="month"></label>
+<label>Salario (R$)<input id="g_sal" type="number" min="0" step="any" value="5000"></label>
+</div>
+<div id="g_res" aria-live="polite" style="margin:12px 0"></div>
+<p style="margin:0 0 10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-q="Restaurante" data-v="40" style="font:inherit;padding:8px">+ Restaurante R$ 40</button><button type="button" data-q="Churrasco" data-v="20" style="font:inherit;padding:8px">+ Churrasco R$ 20</button></p>
+<div class="w"><table id="g_tab"></table></div>
+<div class="g" style="margin-top:12px">
+<label>Nuevo gasto<input id="g_nom" placeholder="Ej.: transporte"></label>
+<label>Monto (R$)<input id="g_val" type="number" min="0" step="any"></label>
+<label><button type="button" id="g_add" style="font:inherit;padding:8px">Agregar gasto</button></label>
+</div></section>
+<section class="c" id="seg"><h2>Seguimiento: mi posición SOL/PUMP</h2>
+<p class="m" style="margin-bottom:10px">Escribe el precio en cualquiera de las dos formas y la otra se convierte sola. Los montos, el rango y el precio iniciales son ejemplos; SOL hoy es del 27/12/2026. Anota lo que veas en Raydium. Se guarda solo en este navegador. Si reinviertes comisiones, suma ese monto también a Depositado.</p>
+<div class="g">
+<label>Fecha de apertura<input id="t_start" type="date" value="2026-12-25"></label>
+<label>Depositado (USD)<input id="t_cap" type="number" step="any" value="100"></label>
+<label>Precio de entrada<input id="t_in" type="number" step="any" value="0.00005"></label>
+<label>Rango mínimo<input id="t_min" type="number" step="any" value="0.00004"></label>
+<label>Rango máximo<input id="t_max" type="number" step="any" value="0.00006"></label>
+<label>APR estimado al abrir (%)<input id="t_apr" type="number" step="any" value="60"></label>
+<label>Gastos totales (USD)<input id="t_cost" type="number" step="any" value="1"></label>
+<label>Costo de cada reinversión (USD)<input id="t_rc" type="number" step="any" value="0.01"></label>
+<label>Cierro si la posición vale (USD)<input id="t_stop" type="number" step="any" value="80"></label>
+<label>Precio hoy (SOL por PUMP)<input id="t_now" type="number" step="any" value="0.00005"></label>
+<label>Precio hoy (PUMP por SOL, como en Raydium), sin punto de miles<input id="t_pps" type="number" min="0" step="any"></label>
+<label>SOL al abrir (USD)<input id="t_sol0" type="number" min="0" step="any" value="61.09"></label>
+<label>SOL hoy (USD)<input id="t_sol" type="number" min="0" step="any" value="60.2"></label>
+<label>Valor real de la posición (USD), opcional<input id="t_val" type="number" min="0" step="any" placeholder="vacío: usa el estimado"></label>
+<label>Comisiones pendientes (USD)<input id="t_pend" type="number" step="any" value="0"></label>
+<label>Comisiones ya cobradas (USD)<input id="t_done" type="number" step="any" value="0"></label>
+</div>
+<p style="margin:10px 0 0"><button type="button" id="t_upd">Actualizar precio</button> <button type="button" id="t_est">Usar el valor estimado</button> <span id="t_msg" class="m" role="status"></span></p>
+<div id="t_res" aria-live="polite" style="margin-top:12px"></div>
+<p style="margin:10px 0"><button type="button" id="t_save">Guardar registro de hoy</button> <button type="button" id="t_del">Borrar el último</button></p>
+<div class="w"><table id="t_log"></table></div></section>
+<section class="c" id="var_box"><h2>Valor en riesgo (VaR)</h2>
+<p class="m" style="margin-bottom:10px">Cuánto podrías perder en una semana o un mes malo. Lo que tienes en el pool sale de Seguimiento: el valor real si lo escribiste, o el estimado. Si tienes SPCX, no lo cuentes también en "En acciones".</p>
+<div class="g">
+<label>Plazo<select id="v_h"><option value="7">Una semana (aprox. 6 días)</option><option value="30">Un mes (aprox. 31 días)</option></select></label>
+<label>Confianza<select id="v_c"><option value="0.95">95 %</option><option value="0.99">99 %</option></select></label>
+<label>SOL y PUMP guardados (USD)<input id="v_hold" type="number" min="0" step="any" value="0"></label>
+<label>TAO (USD)<input id="v_tao" type="number" min="0" step="any" value="0"></label>
+<label>SPCX, SpaceX (USD)<input id="v_spcx" type="number" min="0" step="any" value="0"></label>
+<label>En acciones (USD)<input id="v_stk" type="number" min="0" step="any" value="0"></label>
+<label>Volatilidad anual de las acciones (%)<input id="v_sig" type="number" min="0" step="any" value="22"></label>
+<label>Peso máximo del dato nuevo (%)<input id="v_am" type="number" min="0" max="100" step="any" value="10"></label>
+</div>
+<div id="v_res" aria-live="polite" style="margin:12px 0"></div>
+<div class="w"><table id="v_tab"></table></div>
+<p class="m">Pool y cripto: precios reales de SOL y PUMP del último año (CoinGecko, al 25/12/2026), con tu rango del seguimiento y sin contar comisiones. Acciones: estimación con la volatilidad que pongas (22 % es un supuesto, no un dato). TAO: precio diario (CoinGecko, del 28/12/2025 al 27/12/2026). SPCX: cierre diario de SpaceX en Nasdaq (Yahoo Finance, del 12/06/2026 al 24/12/2026). <b>SPCX tiene poca historia:</b> son 136 cierres, unas 27 semanas o 6 meses sin solapar, así que su VaR es poco fiable y puede quedarse corto. El total suma todo como si cayera a la vez. No es una pérdida máxima ni una predicción. VaR adaptativo: usa semanas sin solapar y da más peso a los movimientos recientes grandes; a un mes es el semanal × √(31/6), una aproximación.</p></section>
+<section class="c" id="dca"><h2>Escenarios de DCA (SOL + PUMP)</h2>
+<p class="m" style="margin-bottom:10px">Compras SOL y PUMP cada mes y los guardas (no en el pool). El porcentaje es el cambio de precio desde hoy hasta el final.</p>
+<div class="g">
+<label>Aporte mensual (R$)<input id="d_m" type="number" min="0" step="any" value="100"></label>
+<label>Meses<input id="d_n" type="number" min="1" max="120" value="12"></label>
+<label>Parte en SOL (%), el resto en PUMP<input id="d_w" type="number" min="0" max="100" value="50"></label>
+<label>Cambio de SOL (%)<input id="d_sol" type="number" min="-99" step="any" value="100"></label>
+<label>Cambio de PUMP (%)<input id="d_pump" type="number" min="-99" step="any" value="100"></label>
+<label>Cómo cambia el precio<select id="d_mode"><option value="ramp">Poco a poco</option><option value="end">Todo al final</option></select></label>
+<label>Reales por dólar<input id="d_fx" type="number" min="0" step="any" value="5.65"></label>
+<label>Costo de compra P2P (%)<input id="d_fee" type="number" min="0" step="any" value="0.9"></label>
+</div>
+<div id="d_res" aria-live="polite" style="margin:12px 0"></div>
+<div class="w"><table id="d_tab"></table></div>
+<p class="m">La tabla muestra cuánto tendrías y tu ganancia o pérdida si ambos cambian igual. Son escenarios, no una predicción: pueden no recuperarse. No incluye el costo de vender ni cambios del dólar.</p></section>
+<section class="c" id="x_box"><h2>Comparar protocolos: Raydium vs Uniswap (TAO)</h2>
+<p class="m" style="margin-bottom:10px">Escribe el APR que muestre cada página para <b>tu rango</b>. El APR inicial de Raydium (7 días), los precios y los rangos sugeridos son del 26/12/2026 y no se actualizan solos. El APR de Uniswap no viene incluido: lo escribes tú. Los costos de gas y de pasar fondos son supuestos: cámbialos por los reales.</p>
+<div class="g">
+<label>Capital (USD)<input id="x_cap" type="number" min="0" step="any" value="100"></label>
+<label>Comisión P2P por conversión (%), entrada y salida<input id="x_p2p" type="number" min="0" step="any" value="0.9"></label>
+<label>Raydium: APR (%)<input id="x_apr1" type="number" min="0" step="any" value="23.5"></label>
+<label>Raydium: gas y renta (USD)<input id="x_gas1" type="number" min="0" step="any" value="0.18"></label>
+<label>Raydium: pasar fondos a Solana (USD)<input id="x_mov1" type="number" min="0" step="any" value="0.15"></label>
+<label>Uniswap: APR (%), lo escribes tú<input id="x_apr2" type="number" min="0" step="any" placeholder="míralo en Uniswap"></label>
+<label>Uniswap: gas (USD), supuesto<input id="x_gas2" type="number" min="0" step="any" value="0.10"></label>
+<label>Uniswap: pasar fondos a Base (USD), supuesto<input id="x_mov2" type="number" min="0" step="any" value="1"></label>
+</div>
+<div class="w" style="margin-top:12px"><table id="x_tab"></table></div>
+<p id="x_res" aria-live="polite" style="margin-top:8px"></p>
+<p class="m">No incluye la pérdida por cambio de precio ni el tiempo fuera de rango. El swap se cuenta sobre todo el capital (la mitad al entrar y la mitad al salir). Ambos usan TAO envuelto, con riesgo de puente.</p></section>
+<section class="c"><h2>Tu posición</h2><div class="g">
+<label>Pool<select id="pool"></select></label>
+<label>Capital (USD)<input id="cap" type="number" min="0" step="any"></label>
+<label>Fecha de apertura<input id="start" type="date"></label>
+<label>Comisión P2P por conversión (%)<input id="p2p" type="number" min="0" step="any"></label>
+<label>Conversiones P2P a pagar<select id="legs"><option value="2">Entrada y salida</option><option value="1">Solo entrada</option><option value="0">Ninguna (ya tengo cripto)</option></select></label>
+<label>Retiro del exchange a la wallet (USD)<input id="wd" type="number" min="0" step="any" value="0.15"></label>
+<label>Cambio de precio del token (%)<input id="move" type="number" min="-99" step="any"></label>
+<label>Tu rango: % por debajo del precio<input id="lo" type="number" min="0" max="99" step="any"></label>
+<label>Tu rango: % por encima del precio<input id="hi" type="number" min="0" step="any"></label>
+</div></section>
+<section class="c" aria-live="polite"><div id="res"></div><div class="w"><table id="plan" style="margin-top:12px"></table></div></section>
+<section class="c w"><h2>Si el precio varía (a 30 días)</h2><table id="var"></table><p class="m">Compara con el dinero que pusiste, con gastos incluidos. Si el precio termina fuera de tu rango, no se suman comisiones (caso prudente).</p></section>
+<section class="c w"><h2>Comparar dos pools (VS)</h2><div class="g" style="margin-bottom:10px"><label>Pool A<select id="vsA"></select></label><label>Pool B<select id="vsB"></select></label></div><table id="vs"></table><p class="m" id="vsn"></p></section>
+<section class="c w"><h2>Comparar pools con tu capital</h2><table id="cmp"></table><p class="m">Ordenados del que antes cubre gastos al que más tarda, sin contar cambios de precio. Menos días no significa menos riesgo. XLM, PUMP y ANT son los más inciertos. En SOL/PUMP y SOL/ANT ambos tokens cambian de precio: la tabla de variación mide solo la relación entre ellos, no su valor en dólares.</p></section>
+<section class="c"><h2>Resultado neto según los días abiertos</h2><div id="chart"></div><p class="m" id="chartn"></p></section>
+<section class="c g"><div class="w"><h2>Gastos</h2><table id="costs"></table></div><div class="w"><h2>Ganancia neta</h2><table id="horiz"></table><p class="m" id="horizn"></p></div></section>
+<section class="c"><h2>Datos del pool</h2><p class="m" style="margin-bottom:10px">Actualízalos con los que veas en <a href="https://raydium.io/liquidity-pools/">raydium.io</a> para un cálculo al día.</p><div class="g">
+<label>Liquidez del pool (USD)<input id="tvl" type="number" step="any"></label>
+<label>Comisiones cobradas en 24 h (USD)<input id="fees" type="number" step="any"></label>
+<label>Parte para el proveedor (%)<input id="share" type="number" step="any"></label>
+<label>Comisión de swap del pool (%)<input id="rate" type="number" step="any"></label>
+<label>Gas y renta no recuperable (SOL)<input id="gas" type="number" step="any"></label>
+<label>Precio de SOL (USD)<input id="sol" type="number" step="any"></label>
+</div></section>
+<p class="m">Es una estimación: supone que las comisiones diarias no cambian, que no reinviertes y que cambias la mitad del capital al entrar y al salir. En pools concentrados depende de tu rango, y fuera de él no cobras. La pérdida por cambio de precio se calcula para tu rango, comparada con guardar las monedas. El rango no cambia la ganancia diaria estimada, que es el promedio del pool. No es asesoría de inversión.</p>
+</main>
+<div id="save_err" class="c no" role="alert" hidden style="position:fixed;left:16px;right:16px;bottom:16px;max-width:888px;margin:auto;border:2px solid var(--bad)"><b>No se pudo guardar.</b> Tus últimos cambios se perderán si cierras la página.</div>
+<script>
+// Guardado común. pend: lo que no se pudo guardar, se reintenta en cada guardado. sync: qué releer cuando otra pestaña guarda.
+const pend={},sync={};
+const warn=()=>{document.getElementById("save_err").hidden=!Object.keys(pend).length};
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+function store(k,v){pend[k]=JSON.stringify(v);for(const i in pend)try{localStorage.setItem(i,pend[i]);delete pend[i]}catch(e){}warn()}
+addEventListener("storage",e=>{if(e.newValue===null||!sync[e.key])return;delete pend[e.key];warn();sync[e.key]()});
+const put=(el,x)=>{if(x!=null&&el.value!==String(x))el.value=x};
+// Sección cuyos campos se guardan tal cual: los lee, los sincroniza y devuelve la función que guarda.
+function fields(K,F,q,draw){const read=()=>{const s=load(K)||{};F.forEach(k=>put(q(k),s[k]))};read();sync[K]=()=>{read();draw()};return()=>store(K,Object.fromEntries(F.map(k=>[k,q(k).value])))}
+</script>
+<script>
+(()=>{const K="gastos-mensuales-v1",q=i=>document.getElementById("g_"+i);
+const read=()=>Object.assign({sal:5000,m:{}},load(K));
+let T={},S=read();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const r$=v=>(v<0?"−":"")+"R$ "+Math.abs(v).toLocaleString("es",{maximumFractionDigits:2,useGrouping:"always"});
+const save=()=>store(K,S);
+// Un mes sin editar es un borrador (T): solo pasa a S.m al cambiar un gasto.
+const keep=()=>{S.m[q("mes").value]=list();save()};
+const mondays=k=>{const[y,m]=k.split("-").map(Number);let c=0;for(let d=1;d<=new Date(y,m,0).getDate();d++)if(new Date(y,m-1,d).getDay()===1)c++;return c};
+function list(){const k=q("mes").value;if(!k)return[];if(S.m[k])return S.m[k];if(T.k!==k){
+ const prev=Object.keys(S.m).filter(x=>x<k).sort().pop();
+ const base=prev?S.m[prev].filter(x=>!x.w&&!x.o):[{n:"Alquiler",a:1500},{n:"Academia",a:100},{n:"Ahorro",a:500}];
+ const week=prev&&S.m[prev].find(x=>x.w),food=week?week.a:150;
+ T={k,L:base.map(x=>({n:x.n,a:x.a,p:false})).concat(Array.from({length:prev&&!week?0:mondays(k)},(_,i)=>({n:"Comida semana "+(i+1),a:food,p:false,w:1})))}}
+ return T.L}
+function sum(){const L=list(),sal=S.sal,tot=L.reduce((s,x)=>s+x.a,0),paid=L.filter(x=>x.p).reduce((s,x)=>s+x.a,0),free=sal-tot;
+ q("res").innerHTML=`<p class="m">Libre para otras cosas este mes</p><p class="big ${free<0?"no":""}">${r$(free)}</p><p>Marcado: <b>${r$(paid)}</b> de ${r$(tot)} (${L.filter(x=>x.p).length} de ${L.length}). Falta por pagar o apartar: <b>${r$(tot-paid)}</b>.</p>${free<0?'<p class="no">Tus gastos superan tu salario.</p>':""}`}
+function draw(){q("tab").innerHTML="<tr><th>Gasto</th><th>R$</th><th>Pagado</th><th></th></tr>"+list().map((x,i)=>`<tr><td>${esc(x.n)}</td><td><input type="number" min="0" step="any" data-a="${i}" value="${x.a}" aria-label="Monto de ${esc(x.n)}" style="max-width:110px"></td><td><input type="checkbox" data-p="${i}" ${x.p?"checked":""} aria-label="Pagado: ${esc(x.n)}" style="width:22px;height:22px"></td><td><button type="button" data-d="${i}" aria-label="Quitar ${esc(x.n)}">✕</button></td></tr>`).join("");sum()}
+const thisMonth=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,7)};
+q("mes").value=thisMonth();q("sal").value=S.sal;
+q("box").addEventListener("input",e=>{const t=e.target,D=t.dataset||{};
+ if(t.id==="g_mes"){T={};draw();return}
+ if(t.id==="g_sal"){S.sal=Math.max(0,parseFloat(t.value)||0);save();sum();return}
+ if(D.a!=null)list()[D.a].a=Math.max(0,parseFloat(t.value)||0);
+ else if(D.p!=null)list()[D.p].p=t.checked;
+ else return;
+ keep();sum()});
+q("box").addEventListener("click",e=>{const D=e.target.dataset||{};
+ if(D.q){const h=new Date();q("mes").value=thisMonth();T={};list().push({n:D.q+" ("+h.getDate()+"/"+(h.getMonth()+1)+")",a:+D.v,p:true,o:1});keep();draw();return}
+ if(!q("mes").value)return;
+ if(D.d!=null){list().splice(D.d,1);keep();draw()}
+ if(e.target.id==="g_add"){const n=q("nom").value.trim(),a=parseFloat(q("val").value);if(!n||!(a>0))return;list().push({n,a,p:false});q("nom").value=q("val").value="";keep();draw()}});
+sync[K]=()=>{S=read();T={};put(q("sal"),S.sal);
+ const f=document.activeElement,i=f?.dataset?.a,name=f?.getAttribute("aria-label");draw();
+ const n=i!=null&&q("tab").querySelector(`[data-a="${i}"]`);if(n&&n.getAttribute("aria-label")===name)n.focus()};
+draw()})();
+</script>
+<script>
+const P=[["SOL/USDC concentrado · último día",5355437,4551.43,84,.04,.003,1],["SOL/USDC estándar",9372417,3626.67,88,.25,.0001,1],["USDC/USDT concentrado",2033053,196.23,84,.01,.003,0],["USDT/USDC estándar",62500,.65,84,.25,.0001,0],["XLM/USDC · promedio 30 días",49948,24.73,84,.01,.003,1],["XLM/USDC · solo el último día",49948,741.95,84,.01,.003,1],["SOL/USDC concentrado · promedio 7 días",5355437,5867.95,84,.04,.003,1],["SOL/USDC concentrado · promedio 30 días",5355437,6861.51,84,.04,.003,1],["SOL/PUMP · último día",464573,1882.49,84,.1,.003,1],["SOL/ANT · último día",24244,65,84,.8,.003,1],["SOL/ANT · promedio 7 días",24244,267.6,84,.8,.003,1],["SOL/ANT · promedio 30 días",24244,480.75,84,.8,.003,1]];
+const $=i=>document.getElementById(i),ids=["vsA","vsB","pool","cap","start","p2p","legs","wd","move","lo","hi","tvl","fees","share","rate","gas","sol"];
+P.forEach((p,i)=>["pool","vsA","vsB"].forEach(k=>$(k).add(new Option(p[0],i))));$("vsA").value=8;$("vsB").value=9;
+const PK="posicion-pool-v1",PD=["tvl","fees","share","rate","gas"];
+let saved;const readSaved=()=>{saved=Object.assign({f:{},p:{}},load(PK));P.forEach(p=>{const e=saved.p[p[0]];if(e)p.splice(1,5,...e)})};readSaved();
+function fill(){const p=P[$("pool").value];PD.forEach((k,i)=>$(k).value=p[i+1]);$("move").disabled=$("lo").disabled=$("hi").disabled=!p[6];if(!p[6])$("move").value=0}
+// Valor de una posición concentrada (liquidez 1) a un precio, en la moneda en que se mide el precio. También la usa var.js.
+function tok(p,min,max){const s=Math.sqrt(Math.min(max,Math.max(min,p)));return{x:1/s-1/Math.sqrt(max),y:s-Math.sqrt(min)}} // x: token con precio (PUMP), y: token en que se mide (SOL)
+function val(p,min,max){const t=tok(p,min,max);return t.x*p+t.y}
+console.assert([[1,1],[9,1.5],[.04,.06]].every(([p,r])=>Math.abs(val(p,.25,4)-r)<1e-12),"val: autocomprobación fallida (dentro, encima y debajo del rango)");
+function loss(cap,move,lo,hi){const a=1-Math.min(99,lo||0)/100,b=1+(hi||0)/100,p=1+Math.max(-99,move)/100;if(!(b>a))return 0;const hold=(1-1/Math.sqrt(b))*p+1-Math.sqrt(a);return Math.max(0,cap*(hold-val(p,a,b))/val(1,a,b))}
+const d=new Date(),today=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$("pool").value=4;$("cap").value=1000;$("start").value=today;$("p2p").value=.9;$("move").value=0;$("sol").value=61.09;$("lo").value=17;$("hi").value=27;fill();
+const usd=v=>(v<0?"−":"")+"$"+Math.abs(v).toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=v=>v.toLocaleString("es",{maximumFractionDigits:1});
+function calc(){
+ PD.forEach((k,i)=>{const x=parseFloat($(k).value);if(x>0||(k!=="tvl"&&x===0))P[$("pool").value][i+1]=x});
+ const v=k=>Math.max(0,parseFloat($(k).value)||0),cap=v("cap"),tvl=v("tvl");
+ const day=tvl?cap*v("fees")*v("share")/100/tvl:0;
+ const swap=cap*v("rate")/100,gas=v("gas")*v("sol"),p2p=cap*v("p2p")/100*+$("legs").value;
+ const mv=parseFloat($("move").value)||0,il=P[$("pool").value][6]?loss(cap,mv,v("lo"),v("hi")):0;
+ const out=P[$("pool").value][6]&&(mv<-v("lo")||mv>v("hi"));
+ const wd=v("wd"),cost=swap+gas+p2p+wd+il,gain=out?0:day,be=gain>0?cost/gain:Infinity;
+ const note="Supuesto: "+(out?"el precio está fuera de tu rango desde el día 0 y no vuelve, así que no se suma ninguna comisión.":P[$("pool").value][6]?"el precio sigue dentro de tu rango todos los días. Si sale, dejas de cobrar.":"cobras las mismas comisiones todos los días.");
+ let h;
+ if(out)h='<p class="big no">Fuera de rango: no se recupera</p><p>Con ese cambio de precio no cobras comisiones, así que los gastos no se cubren mientras siga fuera.</p>';
+ else if(!cap||!isFinite(be)||be>36500)h='<p class="big no">No se recupera</p><p>Con estos datos el pool casi no genera comisiones para cubrir los gastos.</p>';
+ else{const first=Math.floor(be)+1,s=$("start").value,dt=new Date((s||today)+"T12:00:00");dt.setDate(dt.getDate()+first);
+  h=`<p class="m">Cubres los gastos en</p><p class="big">${num(be)} días</p><p>Empiezas a ganar el <b>día ${first}</b>${first<3650?`, el <b>${dt.toLocaleDateString("es",{day:"numeric",month:"long",year:"numeric"})}</b>`:""}. Desde ahí sumas cerca de <b>${usd(day)}</b> por día (${usd(day*30)} al mes).</p><p class="m">Si cierras antes, pierdes dinero.</p>`}
+ h+=`<p class="m">${note}</p>`;$("chartn").textContent=$("horizn").textContent=note;
+ $("res").innerHTML=h;
+ const ok=cap&&gain>0&&be<=36500,when=n=>{const t=new Date(($("start").value||today)+"T12:00:00");t.setDate(t.getDate()+n);return t.toLocaleDateString("es",{day:"numeric",month:"short",year:"numeric"})};
+ $("plan").innerHTML=ok?"<tr><th>Control</th><th>Fecha</th><th>Comisiones que deberías llevar</th></tr>"+[["Primera revisión",Math.min(7,Math.ceil(be))],["Mitad de los gastos",Math.ceil(be/2)],["Gastos cubiertos",Math.ceil(be)]].sort((a,b)=>a[1]-b[1]).map(([t,n])=>`<tr><td>${t} (día ${n})</td><td>${when(n)}</td><td>${usd(day*n)}</td></tr>`).join(""):"";
+ const a=1-Math.min(99,v("lo"))/100,b=1+v("hi")/100;
+ $("var").innerHTML=!P[$("pool").value][6]||!(b>a)?'<tr><td>Disponible en pools con un token volátil y un rango definido.</td></tr>':"<tr><th>Precio</th><th>Valor de tu posición</th><th>Comisiones</th><th>Resultado neto</th></tr>"+[-30,-20,-10,-5,0,5,10,20,30].map(q=>{const p=1+q/100,w=cap*val(p,a,b)/val(1,a,b),inn=p>=a&&p<=b,f=inn?day*30:0,x=w+f-cap-(cost-il);return`<tr><td>${q>0?"+":""}${q} %${inn?"":" (fuera de rango)"}</td><td>${usd(w)}</td><td>${usd(f)}</td><td class="${x<0?"no":""}">${usd(x)}</td></tr>`}).join("");
+ const M=i=>{const p=P[i],e=cap*p[2]*p[3]/100/p[1],c=cap*p[4]/100+p[5]*v("sol")+p2p+wd;return{n:p[0],tvl:p[1],f:p[2],r:p[4],c,e,d:e?c/e:Infinity,x:e*30-c}},A=M($("vsA").value),B=M($("vsB").value),dd=m=>cap&&m.d<=36500?num(m.d):"—";
+ $("vs").innerHTML=`<tr><th>Dato</th><th>${A.n}</th><th>${B.n}</th></tr>`+[["Liquidez del pool",m=>usd(m.tvl)],["Comisiones del pool por día",m=>usd(m.f)],["Comisión de swap",m=>num(m.r)+" %"],["Tus gastos",m=>usd(m.c)],["Tu ganancia por día",m=>usd(m.e)],["Días para cubrir gastos",dd],["Resultado a 30 días",m=>usd(m.x)]].map(([t,g])=>`<tr><td>${t}</td><td>${g(A)}</td><td>${g(B)}</td></tr>`).join("");
+ $("vsn").textContent=cap&&A.d!==B.d?`Cubre gastos antes: ${(A.d<B.d?A:B).n}. No incluye cambios de precio ni tu rango. Compara datos del mismo periodo.`:"Elige dos pools distintos y un capital mayor que cero.";
+ $("cmp").innerHTML="<tr><th>Pool</th><th>Días</th><th>Por día</th><th>A 30 días</th></tr>"+P.map((_,i)=>M(i)).sort((a,b)=>a.d-b.d).map(({n,d,e,x})=>`<tr><td>${n}</td><td>${dd({d})}</td><td>${usd(e)}</td><td class="${x<0?"no":""}">${usd(x)}</td></tr>`).join("");
+ const row=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`;
+ $("costs").innerHTML=row("P2P",usd(p2p))+row("Retiro a la wallet",usd(wd))+row("Swaps del pool",usd(swap))+row("Gas y renta",usd(gas))+row("Pérdida por precio",usd(il))+row("<b>Total</b>","<b>"+usd(cost)+"</b>");
+ $("horiz").innerHTML=[7,30,90,180,365].map(n=>{const x=gain*n-cost;return row(n+" días",`<span class="${x<0?"no":""}">${usd(x)}</span>`)}).join("");
+ const max=Math.max(30,isFinite(be)?Math.min(be*2,3650):365),lo=-cost,hi=Math.max(gain*max-cost,cost*.1,.01);
+ const X=n=>70+n/max*530,Y=y=>20+(hi-y)/(hi-lo||1)*190;
+ $("chart").innerHTML=`<svg viewBox="0 0 620 240" role="img" aria-label="Ganancia neta acumulada por día" fill="var(--mute)" font-size="12"><line x1="70" x2="600" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-width="2"/><polygon points="${X(0)},${Y(0)} ${X(0)},${Y(lo)} ${X(Math.min(be,max))},${Y(Math.min(0,gain*max-cost))} ${be>max?X(max)+","+Y(0):""}" fill="var(--bad)" opacity=".15"/><line x1="${X(0)}" y1="${Y(lo)}" x2="${X(max)}" y2="${Y(gain*max-cost)}" stroke="var(--acc)" stroke-width="3"/>${be<=max?`<circle cx="${X(be)}" cy="${Y(0)}" r="5" fill="var(--acc)"/><text x="${X(be)}" y="${Y(0)-10}" text-anchor="middle">día ${num(be)}</text>`:""}<text x="62" y="${Y(lo)+4}" text-anchor="end">${usd(lo)}</text><text x="62" y="${Y(0)+4}" text-anchor="end">$0</text><text x="62" y="24" text-anchor="end">${usd(hi)}</text><text x="70" y="232">día 0</text><text x="600" y="232" text-anchor="end">día ${Math.round(max)}</text></svg>`;
+}
+const state=()=>Object.fromEntries(ids.map(i=>[i,$(i).value]));
+function start(s){if(s?.pool==null)s=saved.f;if(P[s.pool]){$("pool").value=s.pool;fill();ids.forEach(i=>{if(s[i]!=null)$(i).value=s[i]})}calc()}
+document.querySelector("main").addEventListener("input",e=>{const id=e.target.id;if(id==="pool")fill();calc();
+ if(!ids.includes(id))return;
+ const p=P[$("pool").value];if(PD.includes(id))saved.p[p[0]]=p.slice(1,6);
+ saved.f=Object.fromEntries(ids.filter(i=>!PD.includes(i)).map(i=>[i,$(i).value]));
+ store(PK,saved)});
+sync[PK]=()=>{readSaved();start()};
+window.claude?.hot?.snapshot(state);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+</script>
+<script>
+let posValue=0; // valor de la posición (real o estimado); lo usa el VaR
+(()=>{const K="seguimiento-pool-v1",q=i=>document.getElementById(i),F=["start","cap","in","min","max","apr","cost","rc","stop","now","val","pend","done","sol0","sol"];
+let S;const read=()=>{S=Object.assign({f:{},log:[]},load(K));F.forEach(k=>put(q("t_"+k),S.f[k]))};read();sync[K]=()=>{read();draw()};
+const m=v=>(v<0?"−":"")+"$"+Math.abs(v).toFixed(2),n=k=>parseFloat(q("t_"+k).value)||0;
+const day=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const keep=()=>{F.forEach(k=>S.f[k]=q("t_"+k).value);store(K,S)};
+const fix=x=>String(+x.toFixed(12)).includes("e")?x.toFixed(12):String(+x.toFixed(12)),sg=v=>(v>0?"+":"")+m(v),qty=v=>v.toLocaleString("es",{maximumSignificantDigits:5});
+function draw(from){
+ const a=n("min"),b=n("max"),p0=n("in"),s1=n("sol"),price=n("now"),typed=q("t_val").value!=="";
+ // Liquidez: la que vale lo depositado al precio de entrada. No cambia con el precio.
+ const liq=n("cap")>0&&p0>0&&a>0&&b>a&&n("sol0")>0?n("cap")/(val(p0,a,b)*n("sol0")):0,can=liq>0&&price>0&&s1>0;
+ const calcV=can?liq*val(price,a,b)*s1:0,V=typed?n("val"):calcV,known=typed||can;posValue=V;
+ if(from!=="t_pps")q("t_pps").value=price>0?+(1/price).toFixed(2):"";
+ q("t_est").hidden=!typed;
+ const cap=n("cap"),days=Math.max(0,Math.round((Date.parse(day())-Date.parse(q("t_start").value||day()))/864e5)),est=cap*n("apr")/36500,
+ fees=n("pend")+n("done"),real=days>0?fees/days:0,pace=real||est,net=V+fees-cap-n("cost"),th=Math.sqrt(2*n("rc")*cap),
+ now=price,ok=now>0&&known,out=ok&&(now<n("min")||now>n("max"));
+ const falta=Math.max(0,n("cost")-fees),L=[];
+ if(!ok)L.push(["no",now>0?"Falta un dato para estimar el valor: revisa depositado, entrada, rango y los dos precios de SOL, o escribe el valor real.":"Escribe el precio de hoy (mayor que 0) para revisar tu posición y guardar el registro."]);
+ else{
+ if(V<=n("stop"))L.push(["no","Llegaste a tu límite: considera cerrar la posición."]);
+ if(out)L.push(["no",(now>n("max")?"Fuera de rango por arriba: estás todo en SOL.":"Fuera de rango por abajo: estás todo en PUMP.")+" No cobras. Espera un día antes de reacomodar."]);
+ else L.push(["","Dentro del rango: estás cobrando. Margen: "+((now/n("min")-1)*100).toFixed(1)+" % hasta el mínimo y "+((n("max")/now-1)*100).toFixed(1)+" % hasta el máximo."]);
+ if(days>=1&&fees<est*days*.5)L.push(["no","Cobras menos de la mitad de lo estimado: el volumen no se está repitiendo."]);
+ L.push(["",n("pend")>=th&&!out?"<b>Buen momento para reinvertir</b> las comisiones pendientes.":"<b>Todavía no reinviertas.</b> Espera a tener "+m(th)+" pendientes"+(pace?" (unos "+Math.ceil(th/pace)+" días de cobro)":"")+" y el precio dentro del rango."]);
+ }
+ const win=net>0,al=q("t_alert");
+ al.hidden=!ok;al.className="c";al.style.cssText="border-width:2px;border-color:var("+(win?"--acc":"--line")+")";
+ al.innerHTML=win?`<p class="big">🔔 Tu pool ya genera ganancia: +${m(net)}</p><p>Valor más comisiones ya superan lo que depositaste y los gastos.${out?' <span class="no">Ojo: está fuera de rango y no está cobrando.</span>':""}</p>`:`<p><b>Tu pool todavía no genera ganancia.</b> Te faltan ${m(-net)}. ${fees>=n("cost")?"Las comisiones ya cubrieron los gastos; lo que falta es por el precio.":fees>0?"Ya estás cobrando comisiones: "+m(fees)+".":"Aún no anotas comisiones."}</p><p class="m">Actualiza el valor y las comisiones en Seguimiento para revisar la alerta.</p>`;
+ let c="";
+ if(can){const t=tok(price,a,b),t0=tok(p0,a,b),sol=liq*t.y,pump=liq*t.x,hold=liq*(t0.x*price+t0.y)*s1,dif=V-hold;
+  c=`<p style="margin-top:8px"><b>Composición estimada:</b> ${qty(sol)} SOL y ${qty(pump)} PUMP (${Math.round(sol*s1/calcV*100)} % en SOL). Valor estimado: <b>${m(calcV)}</b>${typed?`; usas el valor real que escribiste, ${m(V)}`:""}.</p><p><b>Si hubieras guardado los tokens:</b> tendrías ${m(hold)}. Diferencia de tu posición: <b class="${dif<0?"no":""}">${sg(dif)}</b>; con las comisiones, <b class="${dif+fees<0?"no":""}">${sg(dif+fees)}</b>.</p><p class="m">Compara con los SOL y PUMP del día de apertura, sin contar gastos. La estimación sale de lo depositado, el rango y los precios; si reinvertiste, es aproximada. Rango en PUMP por SOL: ${qty(1/b)} a ${qty(1/a)}.</p>`}
+ q("t_res").innerHTML=`<p class="big ${net<0?"no":""}">${known?m(net):"—"}</p><p class="m">Resultado neto hoy (valor + comisiones − depositado − gastos). Día ${days}.</p><p>Comisiones: ${m(fees)} de ${m(est*days)} esperadas. Te faltan ${m(falta)} en comisiones para cubrir gastos${falta&&pace?" (unos "+Math.ceil(falta/pace)+" días)":""}.</p>`+L.map(([c,t])=>`<p class="${c}">• ${t}</p>`).join("")+c;
+ q("t_log").innerHTML=S.log.length?"<tr><th>Fecha</th><th>Precio</th><th>Valor</th><th>Comisiones</th><th>Neto</th></tr>"+S.log.map(r=>`<tr><td>${r.d}</td><td>${r.p}</td><td>${m(r.v)}</td><td>${m(r.f)}</td><td>${m(r.x)}</td></tr>`).join(""):"";
+ return ok&&{d:day(),p:now,v:V,f:fees,x:net}}
+q("seg").addEventListener("input",e=>{const id=e.target.id;if(id==="t_pps"){const x=parseFloat(e.target.value);q("t_now").value=x>0?fix(1/x):""}keep();draw(id)});
+// Avisa a esta sección y al VaR de un cambio hecho por código.
+const changed=()=>q("t_now").dispatchEvent(new Event("input",{bubbles:true}));
+q("t_est").onclick=()=>{q("t_val").value="";changed()};
+const POOL="45ssPkUQs1ssbeDqxD2mZrMdJYAXF7GyQyhS5xDXuWC5",SOL="So11111111111111111111111111111111111111112",PUMP="pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn";
+const get=async u=>{const r=await fetch("https://api-v3.raydium.io/"+u,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error(r.status);return(await r.json()).data};
+q("t_upd").onclick=async()=>{const b=q("t_upd"),say=t=>q("t_msg").textContent=t;b.disabled=true;say("Consultando Raydium…");
+ const[pool,usd]=await Promise.allSettled([get("pools/info/ids?ids="+POOL),get("mint/price?mints="+SOL)]);
+ const d=pool.value?.[0],pps=d?.id===POOL&&d.mintA?.address===SOL&&d.mintB?.address===PUMP?+d.price:0,s=+usd.value?.[SOL];
+ const okP=pps>0&&isFinite(pps),okS=s>0&&isFinite(s);
+ if(okP)q("t_now").value=fix(1/pps);if(okS)q("t_sol").value=+s.toFixed(2);if(okP||okS)changed();
+ say(okP&&okS?"Precios de Raydium, "+new Date().toLocaleString("es",{dateStyle:"short",timeStyle:"short"})+".":okP?"Se actualizó el precio del pool, pero no el de SOL: escríbelo a mano.":okS?"Se actualizó SOL, pero no el precio del pool: escríbelo a mano.":"No se pudo consultar Raydium. Tus datos no cambiaron: escribe el precio a mano.");b.disabled=false};
+q("t_save").onclick=()=>{const r=draw();if(!r)return q("t_now").focus();S.log=S.log.filter(x=>x.d!==r.d).concat(r);keep();draw()};
+q("t_del").onclick=()=>{S.log.pop();keep();draw()};
+draw()})();
+</script>
+<script>
+(()=>{const K="dca-escenarios-v1",q=i=>document.getElementById("d_"+i),F=["m","fx","n","w","fee","sol","pump","mode"],save=fields(K,F,q,draw);
+const num=(k,a,b)=>Math.min(b,Math.max(a,parseFloat(q(k).value)||0));
+const r$=v=>(v<0?"−":"")+"R$ "+Math.round(Math.abs(v)).toLocaleString("es",{useGrouping:"always"});
+function draw(){
+ const m=num("m",0,1e9),fx=num("fx",0,1e6),N=Math.round(num("n",1,120)),w=num("w",0,100)/100,fee=num("fee",0,50)/100,end=q("mode").value==="end";
+ const factor=(n,r)=>{if(end)return 1+r;let s=0;for(let k=0;k<n;k++)s+=(1+r)/(1+r*k/n);return s/n};
+ const val=(n,a,b)=>m*n*(1-fee)*(w*factor(n,a)+(1-w)*factor(n,b));
+ const cell=(n,a,b)=>{const v=val(n,a,b),g=v-m*n;return`<td>${r$(v)}<br><span class="${g<0?"no":"m"}">${g>=0?"+":""}${r$(g)}</span></td>`};
+ const a=num("sol",-99,10000)/100,b=num("pump",-99,10000)/100,I=m*N,v=val(N,a,b),g=v-I;
+ q("res").innerHTML=`<p class="m">Tu escenario en ${N} ${N===1?"mes":"meses"}: inviertes ${r$(I)}${fx?" (unos $"+Math.round(I/fx)+")":""}</p><p class="big ${g<0?"no":""}">${g>=0?"+":""}${r$(g)}</p><p>Tendrías <b>${r$(v)}</b>${fx?" (unos $"+Math.round(v/fx)+" al mismo tipo de cambio)":""}.</p>`;
+ const H=[...new Set([3,6,12,N])].sort((x,y)=>x-y);
+ q("tab").innerHTML="<tr><th>Ambos precios</th>"+H.map(n=>`<th>${n} meses<br><span class="m">pones ${r$(m*n)}</span></th>`).join("")+"</tr>"+[-50,-25,0,25,50,100,200].map(p=>`<tr><td>${p>0?"+":""}${p} %</td>${H.map(n=>cell(n,p/100,p/100)).join("")}</tr>`).join("");
+}
+document.getElementById("dca").addEventListener("input",()=>{save();draw()});
+draw()})();
+</script>
+<script>
+(()=>{const K="protocolos-v1",F=["cap","p2p","apr1","gas1","mov1","apr2","gas2","mov2"],q=k=>document.getElementById("x_"+k),save=fields(K,F,q,draw);
+const n=k=>Math.max(0,parseFloat(q(k).value)||0),m=v=>(v<0?"−":"")+"$"+Math.abs(v).toFixed(2);
+function draw(){
+ const cap=n("cap"),calc=(i,fee)=>{const cost=cap*fee/100+2*cap*n("p2p")/100+n("gas"+i)+n("mov"+i),day=cap*n("apr"+i)/36500;return{cost,day,d:day?cost/day:Infinity,x:day*30-cost,ok:day>0}},A=calc(1,.8),B=calc(2,.3);
+ const t=(o,f)=>o.ok?f(o):"falta el APR";
+ q("tab").innerHTML="<tr><th>Dato</th><th>Raydium</th><th>Uniswap</th></tr>"+[["Red","Solana","Base"],["Par","TAO/USDC","ETH/TAO"],["Comisión del pool","0,8 %","0,3 %"],["Te sales del rango si","TAO se mueve en dólares","TAO se mueve frente a ETH"],["Rango sugerido (precios del 26/12/2026)","±25 % (aprox. 139 a 233 USDC)","7,0 a 10,2 TAO por ETH"],["Gas en","SOL","ETH"],["Tus gastos",m(A.cost),m(B.cost)],["Ganancia por día",t(A,o=>m(o.day)),t(B,o=>m(o.day))],["Días para cubrir gastos",t(A,o=>Math.ceil(o.d)),t(B,o=>Math.ceil(o.d))],["Resultado a 30 días",t(A,o=>m(o.x)),t(B,o=>m(o.x))]].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+ let h;
+ if(cap&&A.ok&&B.ok)h=`<b>Cubre gastos antes: ${A.d<=B.d?"Raydium":"Uniswap"}</b> con estos datos.`;
+ else if(cap&&A.ok){const need=B.cost*36500/(cap*A.d);h=`Para cubrir gastos tan rápido como Raydium, Uniswap necesitaría un APR de al menos <b>${need.toFixed(0)} %</b>.`}
+ else h="Escribe el capital y el APR.";
+ q("res").innerHTML=h}
+q("box").addEventListener("input",()=>{save();draw()});
+draw()})();
+</script>
+<script src="var.js"></script>
+</body>
+</html>
