@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cuándo gana tu pool</title>
+<link rel="icon" href="data:,">
 <meta name="claude:search" content="Panel de finanzas y pools de liquidez: gastos del mes, seguimiento de una posición, valor en riesgo (VaR), escenarios de DCA, comparación de Raydium y Uniswap, y cálculo del día en que un pool cubre sus gastos, con gráfico.">
 <style>
 :root{--bg:#f3f6f5;--card:#fff;--ink:#14211f;--mute:#566662;--line:#d5dedb;--acc:#0f6e62;--bad:#b23a2e}
@@ -40,7 +41,7 @@ svg{width:100%;height:auto;display:block}.w{overflow-x:auto}a{color:var(--acc)}
 <label><button type="button" id="g_add" style="font:inherit;padding:8px">Agregar gasto</button></label>
 </div></section>
 <section class="c" id="seg"><h2>Seguimiento: mi posición SOL/PUMP</h2>
-<p class="m" style="margin-bottom:10px">Escribe el precio en cualquiera de las dos formas y la otra se convierte sola. Los montos, el rango y el precio iniciales son ejemplos; SOL hoy es del 27/12/2026. Anota lo que veas en Raydium. Se guarda solo en este navegador. Si reinviertes comisiones, suma ese monto también a Depositado.</p>
+<p class="m" style="margin-bottom:10px">Escribe el precio en cualquiera de las dos formas y la otra se convierte sola. Los montos, el rango y el precio iniciales son ejemplos; SOL hoy es del 27/12/2026. Anota lo que veas en Raydium. Se guarda solo en este navegador. Si reinviertes comisiones, suma ese monto también a Depositado y vuelve a anotar las cantidades de SOL y PUMP con el precio de ese momento.</p>
 <div class="g">
 <label>Fecha de apertura<input id="t_start" type="date" value="2026-12-25"></label>
 <label>Depositado (USD)<input id="t_cap" type="number" step="any" value="100"></label>
@@ -55,6 +56,9 @@ svg{width:100%;height:auto;display:block}.w{overflow-x:auto}a{color:var(--acc)}
 <label>Precio hoy (PUMP por SOL, como en Raydium), sin punto de miles<input id="t_pps" type="number" min="0" step="any"></label>
 <label>SOL al abrir (USD)<input id="t_sol0" type="number" min="0" step="any" value="61.09"></label>
 <label>SOL hoy (USD)<input id="t_sol" type="number" min="0" step="any" value="60.2"></label>
+<label>SOL en mi posición (cantidad)<input id="t_qs" type="number" min="0" step="any" value="" placeholder="vacío: aproximado"></label>
+<label>PUMP en mi posición (cantidad), sin punto de miles<input id="t_qp" type="number" min="0" step="any" value="" placeholder="vacío: aproximado"></label>
+<label>Precio al anotar esas cantidades (SOL por PUMP)<input id="t_q0" type="number" min="0" step="any" value="" placeholder="vacío: aproximado"></label>
 <label>Valor real de la posición (USD), opcional<input id="t_val" type="number" min="0" step="any" placeholder="vacío: usa el estimado"></label>
 <label>Comisiones pendientes (USD)<input id="t_pend" type="number" step="any" value="0"></label>
 <label>Comisiones ya cobradas (USD)<input id="t_done" type="number" step="any" value="0"></label>
@@ -245,7 +249,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 </script>
 <script>
 let posValue=0; // valor de la posición (real o estimado); lo usa el VaR
-(()=>{const K="seguimiento-pool-v1",q=i=>document.getElementById(i),F=["start","cap","in","min","max","apr","cost","rc","stop","now","val","pend","done","sol0","sol"];
+(()=>{const K="seguimiento-pool-v1",q=i=>document.getElementById(i),F=["start","cap","in","min","max","apr","cost","rc","stop","now","val","pend","done","sol0","sol","qs","qp","q0"];
 let S;const read=()=>{S=Object.assign({f:{},log:[]},load(K));F.forEach(k=>put(q("t_"+k),S.f[k]))};read();sync[K]=()=>{read();draw()};
 const m=v=>(v<0?"−":"")+"$"+Math.abs(v).toFixed(2),n=k=>parseFloat(q("t_"+k).value)||0;
 const day=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
@@ -253,8 +257,9 @@ const keep=()=>{F.forEach(k=>S.f[k]=q("t_"+k).value);store(K,S)};
 const fix=x=>String(+x.toFixed(12)).includes("e")?x.toFixed(12):String(+x.toFixed(12)),sg=v=>(v>0?"+":"")+m(v),qty=v=>v.toLocaleString("es",{maximumSignificantDigits:5});
 function draw(from){
  const a=n("min"),b=n("max"),p0=n("in"),s1=n("sol"),price=n("now"),typed=q("t_val").value!=="";
- // Liquidez: la que vale lo depositado al precio de entrada. No cambia con el precio.
- const liq=n("cap")>0&&p0>0&&a>0&&b>a&&n("sol0")>0?n("cap")/(val(p0,a,b)*n("sol0")):0,can=liq>0&&price>0&&s1>0;
+ // Liquidez: la que da las cantidades anotadas a su precio; sin ellas, la que vale lo depositado al precio de entrada. No cambia con el precio.
+ const rng=a>0&&b>a,qs=n("qs"),qp=n("qp"),pq=n("q0"),exact=rng&&pq>0&&qs>=0&&qp>=0&&qs+qp>0&&q("t_qs").value!==""&&q("t_qp").value!=="";
+ const liq=exact?(qp*pq+qs)/val(pq,a,b):rng&&n("cap")>0&&p0>0&&n("sol0")>0?n("cap")/(val(p0,a,b)*n("sol0")):0,can=liq>0&&price>0&&s1>0;
  const calcV=can?liq*val(price,a,b)*s1:0,V=typed?n("val"):calcV,known=typed||can;posValue=V;
  if(from!=="t_pps")q("t_pps").value=price>0?+(1/price).toFixed(2):"";
  q("t_est").hidden=!typed;
@@ -262,7 +267,7 @@ function draw(from){
  fees=n("pend")+n("done"),real=days>0?fees/days:0,pace=real||est,net=V+fees-cap-n("cost"),th=Math.sqrt(2*n("rc")*cap),
  now=price,ok=now>0&&known,out=ok&&(now<n("min")||now>n("max"));
  const falta=Math.max(0,n("cost")-fees),L=[];
- if(!ok)L.push(["no",now>0?"Falta un dato para estimar el valor: revisa depositado, entrada, rango y los dos precios de SOL, o escribe el valor real.":"Escribe el precio de hoy (mayor que 0) para revisar tu posición y guardar el registro."]);
+ if(!ok)L.push(["no",now>0?"Falta un dato para estimar el valor: revisa el rango, SOL hoy y las cantidades de tu posición (o depositado, entrada y SOL al abrir), o escribe el valor real.":"Escribe el precio de hoy (mayor que 0) para revisar tu posición y guardar el registro."]);
  else{
  if(V<=n("stop"))L.push(["no","Llegaste a tu límite: considera cerrar la posición."]);
  if(out)L.push(["no",(now>n("max")?"Fuera de rango por arriba: estás todo en SOL.":"Fuera de rango por abajo: estás todo en PUMP.")+" No cobras. Espera un día antes de reacomodar."]);
@@ -274,8 +279,8 @@ function draw(from){
  al.hidden=!ok;al.className="c";al.style.cssText="border-width:2px;border-color:var("+(win?"--acc":"--line")+")";
  al.innerHTML=win?`<p class="big">🔔 Tu pool ya genera ganancia: +${m(net)}</p><p>Valor más comisiones ya superan lo que depositaste y los gastos.${out?' <span class="no">Ojo: está fuera de rango y no está cobrando.</span>':""}</p>`:`<p><b>Tu pool todavía no genera ganancia.</b> Te faltan ${m(-net)}. ${fees>=n("cost")?"Las comisiones ya cubrieron los gastos; lo que falta es por el precio.":fees>0?"Ya estás cobrando comisiones: "+m(fees)+".":"Aún no anotas comisiones."}</p><p class="m">Actualiza el valor y las comisiones en Seguimiento para revisar la alerta.</p>`;
  let c="";
- if(can){const t=tok(price,a,b),t0=tok(p0,a,b),sol=liq*t.y,pump=liq*t.x,hold=liq*(t0.x*price+t0.y)*s1,dif=V-hold;
-  c=`<p style="margin-top:8px"><b>Composición estimada:</b> ${qty(sol)} SOL y ${qty(pump)} PUMP (${Math.round(sol*s1/calcV*100)} % en SOL). Valor estimado: <b>${m(calcV)}</b>${typed?`; usas el valor real que escribiste, ${m(V)}`:""}.</p><p><b>Si hubieras guardado los tokens:</b> tendrías ${m(hold)}. Diferencia de tu posición: <b class="${dif<0?"no":""}">${sg(dif)}</b>; con las comisiones, <b class="${dif+fees<0?"no":""}">${sg(dif+fees)}</b>.</p><p class="m">Compara con los SOL y PUMP del día de apertura, sin contar gastos. La estimación sale de lo depositado, el rango y los precios; si reinvertiste, es aproximada. Rango en PUMP por SOL: ${qty(1/b)} a ${qty(1/a)}.</p>`}
+ if(can){const t=tok(price,a,b),t0=tok(p0,a,b),sol=liq*t.y,pump=liq*t.x,off=exact&&Math.abs(qs/(qp*pq+qs)-tok(pq,a,b).y/val(pq,a,b))>.02,hold=liq*(t0.x*price+t0.y)*s1,dif=V-hold;
+  c=`<p style="margin-top:8px"><b>Composición ${exact?"con tus cantidades":"aproximada"}:</b> ${qty(sol)} SOL y ${qty(pump)} PUMP (${Math.round(sol*s1/calcV*100)} % en SOL). Valor ${exact?"calculado":"aproximado"}: <b>${m(calcV)}</b>${typed?`; usas el valor real que escribiste, ${m(V)}`:""}.</p>${off?'<p class="no">Las cantidades no cuadran con el rango y el precio en que las anotaste: revísalos, el valor puede estar mal.</p>':""}${p0>0?`<p><b>Si hubieras guardado los tokens:</b> tendrías ${m(hold)}. Diferencia de tu posición: <b class="${dif<0?"no":""}">${sg(dif)}</b>; con las comisiones, <b class="${dif+fees<0?"no":""}">${sg(dif+fees)}</b>.</p>`:""}<p class="m">${p0>0?"Compara con los SOL y PUMP del día de apertura, sin contar gastos. ":""}${exact?"El cálculo sale de las cantidades que anotaste, el rango y los precios.":"Es aproximado: sale de lo depositado, el rango y los precios. Para calcularlo mejor, escribe las cantidades de SOL y PUMP y el precio al anotarlas."} Rango en PUMP por SOL: ${qty(1/b)} a ${qty(1/a)}.</p>`}
  q("t_res").innerHTML=`<p class="big ${net<0?"no":""}">${known?m(net):"—"}</p><p class="m">Resultado neto hoy (valor + comisiones − depositado − gastos). Día ${days}.</p><p>Comisiones: ${m(fees)} de ${m(est*days)} esperadas. Te faltan ${m(falta)} en comisiones para cubrir gastos${falta&&pace?" (unos "+Math.ceil(falta/pace)+" días)":""}.</p>`+L.map(([c,t])=>`<p class="${c}">• ${t}</p>`).join("")+c;
  q("t_log").innerHTML=S.log.length?"<tr><th>Fecha</th><th>Precio</th><th>Valor</th><th>Comisiones</th><th>Neto</th></tr>"+S.log.map(r=>`<tr><td>${r.d}</td><td>${r.p}</td><td>${m(r.v)}</td><td>${m(r.f)}</td><td>${m(r.x)}</td></tr>`).join(""):"";
  return ok&&{d:day(),p:now,v:V,f:fees,x:net}}
