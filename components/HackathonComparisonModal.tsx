@@ -9,7 +9,7 @@ import { SourceBadges } from "./SourceBadges";
 import { ConnectorOutreach } from "./ConnectorOutreach";
 import AIMatchModal from "./AIMatchModal";
 import { recordHackathonAction } from "@/lib/hackathons/actions";
-import { formatPrize } from "@/lib/hackathons/format";
+import { describeClosing, formatPrize } from "@/lib/hackathons/format";
 
 interface HackathonComparisonModalProps {
   hackathon: AggregatedHackathon | null;
@@ -19,7 +19,6 @@ interface HackathonComparisonModalProps {
 
 const MAX_TAGS = 8;
 const LONG_DESCRIPTION = 220; // a partir de aquí se recorta con "Ver más"
-const URGENT_DAYS = 3;
 
 const SOURCE_LABELS: Record<string, string> = {
   devfolio: "Devfolio",
@@ -34,36 +33,18 @@ const FORMAT_LABELS: Record<string, string> = {
   hybrid: "Híbrido",
 };
 
-const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-
 function sourceLabel(source: string): string {
   return SOURCE_LABELS[source.toLowerCase()] ?? source;
 }
 
-/** Fecha local a partir de "YYYY-MM-DD…" (sin desfase por zona horaria). */
-function parseDeadline(iso: string | null | undefined): Date | null {
-  const m = iso?.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
-}
-
+/** Fecha y cuenta atrás en la zona horaria del usuario (ver describeClosing). */
 function describeDeadline(iso: string | null | undefined): { date: string; countdown: string; urgent: boolean } {
-  const d = parseDeadline(iso);
-  if (!d) return { date: "Sin fecha", countdown: "", urgent: false };
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const days = Math.round((d.getTime() - today.getTime()) / 86_400_000);
-
-  const countdown =
-    days < 0 ? "Convocatoria cerrada" :
-    days === 0 ? "Cierra hoy" :
-    days === 1 ? "Cierra mañana" :
-    `Cierra en ${days} días`;
-
+  const c = describeClosing(iso);
+  if (!c.date) return { date: "Sin fecha", countdown: "", urgent: false };
   return {
-    date: `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`,
-    countdown,
-    urgent: days >= 0 && days < URGENT_DAYS,
+    date: c.time ? `${c.date}, ${c.time}` : c.date,
+    countdown: c.closed ? "Convocatoria cerrada" : c.label,
+    urgent: c.urgent,
   };
 }
 

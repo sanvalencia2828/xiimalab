@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { BadgeCheck, Clock, Coins, ExternalLink, Send, TrendingUp } from "lucide-react";
 import { type Bounty, describeCountdown, formatReward } from "@/lib/bounties/parse";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 
 interface BountyCardProps {
     bounty: Bounty;
@@ -18,7 +19,8 @@ const matchColor = (score: number) => {
 
 /** Tarjeta de un bounty de Superteam Earn, con el mismo estilo que las de hackatones. */
 export function BountyCard({ bounty, index = 0 }: BountyCardProps) {
-    const countdown = describeCountdown(bounty.deadline);
+    const hydrated = useHydrated();
+    const countdown = hydrated ? describeCountdown(bounty.deadline) : null;
 
     return (
         <motion.div
@@ -58,11 +60,10 @@ export function BountyCard({ bounty, index = 0 }: BountyCardProps) {
                         <span>{formatReward(bounty)}</span>
                     </div>
                     <div
-                        className={`flex items-center gap-1.5 font-medium ${countdown.urgent ? "text-red-400" : "text-muted-text"}`}
-                        suppressHydrationWarning
+                        className={`flex items-center gap-1.5 font-medium ${countdown?.urgent ? "text-red-400" : "text-muted-text"}`}
                     >
                         <Clock className="w-3.5 h-3.5" />
-                        <span suppressHydrationWarning>{countdown.label}</span>
+                        <span>{countdown?.label ?? "\u00a0"}</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-muted-text">
                         <Send className="w-3.5 h-3.5" />

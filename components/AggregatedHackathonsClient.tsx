@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Search, Database } from "lucide-react";
-import { isUsdPrize } from "@/lib/hackathons/format";
+import { describeClosing, isUsdPrize } from "@/lib/hackathons/format";
 import { buildTagOptions, hackathonTagKeys } from "@/lib/hackathons/tags";
 import type { AggregatedHackathon } from "@/lib/types";
 import { AggregatedHackathonCard } from "./AggregatedHackathonCard";
 import { HackathonComparisonModal } from "./HackathonComparisonModal";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 
 type SortBy = "deadline" | "prize" | "match";
 
@@ -55,9 +56,12 @@ export function AggregatedHackathonsClient({ hackathons }: AggregatedHackathonsC
   const tagOptions = useMemo(() => buildTagOptions(hackathons), [hackathons]);
   const shownTags = showAllTags ? tagOptions : tagOptions.slice(0, TOP_TAGS);
 
+  const hydrated = useHydrated();
   const filtered = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const list = hackathons.filter((h) => {
+      // Ya cerrada en la zona horaria del usuario: no se muestra
+      if (hydrated && describeClosing(h.deadline).closed) return false;
       if (minPrize > 0 && usdPrize(h) < minPrize) return false;
       if (selectedTags.length > 0) {
         const keys = hackathonTagKeys(h);
@@ -77,7 +81,7 @@ export function AggregatedHackathonsClient({ hackathons }: AggregatedHackathonsC
       if (sortBy === "match") return (b.match_score ?? 0) - (a.match_score ?? 0) || byDeadline;
       return byDeadline;
     });
-  }, [hackathons, searchQuery, selectedTags, minPrize, sortBy]);
+  }, [hackathons, hydrated, searchQuery, selectedTags, minPrize, sortBy]);
 
   // Al cambiar filtros u orden se vuelve a la primera página
   useEffect(() => {

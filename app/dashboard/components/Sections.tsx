@@ -12,6 +12,7 @@ import { describeClosing, formatPrize } from "@/lib/hackathons/format";
 import { CertifiedChip } from "@/components/skills/EvidenceChip";
 import { URGENCY_WINDOW_DAYS } from "@/lib/learning/demand";
 import { useWallet } from "@/lib/WalletContext";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 
 // ── Piezas compartidas ──────────────────────────────────────────────────────
 function Section({ title, icon, aside, children }: { title: string; icon: ReactNode; aside?: ReactNode; children: ReactNode }) {
@@ -346,6 +347,7 @@ export function DemandRanking({ ranking }: { ranking: RankingData }) {
 
 // ── Practica lo que aprendes ────────────────────────────────────────────────
 export function PracticeSection({ data }: { data: DashboardData }) {
+    const hydrated = useHydrated();
     const icon = <Zap className="w-4 h-4 text-accent" />;
     let empty: string | null = null;
     if (data.practicePhases.length === 0) empty = "Elige un track para ver hackatones abiertas que encajen con tu fase actual.";
@@ -362,7 +364,7 @@ export function PracticeSection({ data }: { data: DashboardData }) {
             ) : (
                 <ul className="space-y-3">
                     {data.practice.map((h) => {
-                        const closing = describeClosing(h.deadline);
+                        const closing = hydrated ? describeClosing(h.deadline) : null;
                         return (
                             <li key={h.id}>
                                 {h.url ? (
@@ -372,9 +374,9 @@ export function PracticeSection({ data }: { data: DashboardData }) {
                                 ) : (
                                     <span className="text-sm text-slate-200 line-clamp-2">{h.title}</span>
                                 )}
-                                <p className={`flex items-center gap-1 text-xs mt-0.5 ${closing.urgent ? "text-red-400" : "text-muted-text"}`} suppressHydrationWarning>
+                                <p className={`flex items-center gap-1 text-xs mt-0.5 ${closing?.urgent ? "text-red-400" : "text-muted-text"}`}>
                                     <Clock className="w-3 h-3" />
-                                    {closing.label} · {h.matchedSkills.join(", ")}
+                                    {closing ? `${closing.label} · ` : ""}{h.matchedSkills.join(", ")}
                                 </p>
                                 {h.project && <p className="text-xs text-emerald-400 mt-0.5">Puedes presentar {h.project}</p>}
                             </li>

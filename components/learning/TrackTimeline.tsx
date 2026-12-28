@@ -7,6 +7,7 @@ import { useLearningProgress } from "@/hooks/useLearningProgress";
 import { closesIn, type PhaseHackathon, type PhaseProject } from "@/lib/learning/connect";
 import { isTrackActive, phaseProgress, phaseStatus, type PhaseStatus, trackProgress } from "@/lib/learning/progress";
 import type { Track } from "@/lib/learning/tracks";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 
 export interface PhaseExtras {
     hackathons: PhaseHackathon[];
@@ -28,6 +29,7 @@ const STATUS_STYLE: Record<PhaseStatus, { label: string; chip: string; dot: stri
 
 /** Fases del track como timeline vertical, con hitos marcables. */
 export function TrackTimeline({ track, extras }: TrackTimelineProps) {
+    const hydrated = useHydrated();
     const { state, loaded, toggleMilestone, startTrack } = useLearningProgress();
     const progress = trackProgress(track, state.done);
     const active = isTrackActive(track, state);
@@ -173,13 +175,13 @@ export function TrackTimeline({ track, extras }: TrackTimelineProps) {
                                         ) : (
                                             <ul className="space-y-2">
                                                 {extra.hackathons.map((h) => {
-                                                    const closing = closesIn(h.deadline);
+                                                    const closing = hydrated ? closesIn(h.deadline) : null;
                                                     const body = (
                                                         <>
                                                             <span className="block text-xs text-slate-200 truncate">{h.title}</span>
-                                                            <span className={`flex items-center gap-1 text-[11px] ${closing.urgent ? "text-red-400" : "text-muted-text"}`} suppressHydrationWarning>
+                                                            <span className={`flex items-center gap-1 text-[11px] ${closing?.urgent ? "text-red-400" : "text-muted-text"}`}>
                                                                 <Clock className="w-3 h-3" />
-                                                                {closing.label} · {h.matchedSkills.join(", ")}
+                                                                {closing ? `${closing.label} · ` : ""}{h.matchedSkills.join(", ")}
                                                             </span>
                                                         </>
                                                     );

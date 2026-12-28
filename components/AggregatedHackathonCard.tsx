@@ -8,6 +8,7 @@ import { recordHackathonAction } from "@/lib/hackathons/actions";
 import { describeClosing, formatPrize } from "@/lib/hackathons/format";
 import type { AggregatedHackathon } from "@/lib/types";
 import { SourceBadges } from "./SourceBadges";
+import { useHydrated } from "@/lib/hooks/useHydrated";
 
 interface AggregatedHackathonCardProps {
   hackathon: AggregatedHackathon;
@@ -44,7 +45,9 @@ export function AggregatedHackathonCard({
 }: AggregatedHackathonCardProps) {
   const [showAIMatch, setShowAIMatch] = useState(false);
 
-  const closing = describeClosing(hackathon.deadline);
+  // Se calcula en el navegador, con la hora y la zona del usuario (el servidor va en UTC)
+  const hydrated = useHydrated();
+  const closing = hydrated ? describeClosing(hackathon.deadline) : null;
   const sources = hackathon.source_metadata?.sources?.length
     ? hackathon.source_metadata.sources
     : hackathon.source ? [hackathon.source] : [];
@@ -64,7 +67,7 @@ export function AggregatedHackathonCard({
       transition={{ delay: Math.min(index, 12) * 0.05, duration: 0.3, ease: "easeOut" }}
       className="group"
     >
-      <div className={`card-premium transition-all duration-300 p-5 h-full flex flex-col hover:!border-accent/30 ${closing.closed ? "opacity-60" : ""}`}>
+      <div className={`card-premium transition-all duration-300 p-5 h-full flex flex-col hover:!border-accent/30 ${closing?.closed ? "opacity-60" : ""}`}>
         {/* Plataforma */}
         {sources.length > 0 && (
           <div className="mb-3">
@@ -90,11 +93,11 @@ export function AggregatedHackathonCard({
             <span>{formatPrize(hackathon.prize_pool, hackathon.prize_currency, hackathon.prize_unverified)}</span>
           </div>
           <div
-            className={`flex items-center gap-1.5 font-medium ${closing.closed ? "text-slate-500" : closing.urgent ? "text-red-400" : "text-muted-text"}`}
-            suppressHydrationWarning
+            className={`flex items-center gap-1.5 font-medium ${closing?.closed ? "text-slate-500" : closing?.urgent ? "text-red-400" : "text-muted-text"}`}
+            title={closing?.time ? `Cierra el ${closing.date} a las ${closing.time} (tu hora)` : undefined}
           >
             <Clock className="w-3.5 h-3.5" />
-            <span suppressHydrationWarning>{closing.label}</span>
+            <span>{closing ? (closing.days === 0 && closing.time ? `${closing.label}, ${closing.time}` : closing.label) : "\u00a0"}</span>
           </div>
           {match > 0 && (
             <div className={`flex items-center gap-1.5 font-medium ${matchColor(match)}`} title="Coincidencia entre el título y las etiquetas de la hackatón y tus skills">

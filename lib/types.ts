@@ -24,7 +24,7 @@ export interface Hackathon {
   title:             string;
   prize_pool:        number;
   tags:              string[];
-  deadline:          string;        // ISO date string "YYYY-MM-DD"
+  deadline:          string;        // "YYYY-MM-DD" (cierra al final de ese día) o ISO con hora (cierra en ese instante)
   match_score:       number;        // 0-100 — computed by ML matcher
   source_url:        string | null;
   source:            string;        // "dorahacks" | "devfolio" | "devpost"

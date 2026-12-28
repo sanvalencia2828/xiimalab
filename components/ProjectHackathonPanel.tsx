@@ -1,5 +1,6 @@
 "use client";
 
+import { describeClosing } from "@/lib/hackathons/format";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Zap, ExternalLink, Trophy, Clock, ChevronRight, Loader2, X } from "lucide-react";
@@ -33,10 +34,9 @@ const STACK_TO_TAGS: Record<string, string[]> = {
     "CSS3":        ["Web"],
 };
 
+/** Días de calendario hasta el cierre en la zona del usuario; -1 si ya cerró o no tiene fecha. */
 function daysUntil(deadline: string): number {
-    const now = new Date();
-    const end = new Date(deadline);
-    return Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    return describeClosing(deadline).days ?? -1;
 }
 
 function urgencyColor(days: number) {
@@ -70,10 +70,10 @@ export default function ProjectHackathonPanel({ projectTitle, projectStack, acce
                         const hTags = (h.tags ?? []).map((t: string) => t.toLowerCase());
                         const overlap = hTags.filter(t => relevantTags.has(t)).length;
                         const days = daysUntil(h.deadline);
-                        const urgencyBonus = days > 0 && days <= 14 ? 20 : 0;
+                        const urgencyBonus = days >= 0 && days <= 14 ? 20 : 0;
                         return { ...h, _score: overlap * 15 + urgencyBonus + (h.match_score ?? 0) / 5 };
                     })
-                    .filter(h => h._score > 0 && daysUntil(h.deadline) > 0)
+                    .filter(h => h._score > 0 && daysUntil(h.deadline) >= 0)
                     .sort((a, b) => b._score - a._score)
                     .slice(0, 5);
 
